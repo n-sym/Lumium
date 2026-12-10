@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Offline test harness for the sky spline core (see README.md in this folder).
+       It lives inside the mod source tree for reviewability but is EXCLUDED from the mod
+       build: RadianceCascadesTML.csproj has <Compile Remove="tools\**\*.cs" />.
+       Links the canonical Sky/*.cs sources directly via MSBuild so the test harness
+       cannot drift from the mod. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>skytest</AssemblyName>
+    <RootNamespace>SkyTest</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\Sky\SkySpline.cs" Link="Sky\SkySpline.cs" />
+    <Compile Include="..\..\Sky\SkyPreset.cs" Link="Sky\SkyPreset.cs" />
+    <!-- SkyPresetIO persists through AtomicFile; that helper has no game dependency. -->
+    <Compile Include="..\..\AtomicFile.cs" Link="AtomicFile.cs" />
+  </ItemGroup>
+</Project>

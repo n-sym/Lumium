@@ -1,0 +1,87 @@
+[h1]Lumium — 全局光照光影[/h1]
+（English description below / 下方提供完整英文说明）
+
+[h1]中文说明[/h1]
+
+原版泰拉瑞亚使用逐格查找表绘制光照。Lumium 将其替换为基于 GPU 延迟渲染的[b]级联辐射度（Radiance Cascades）全局光照（GI）[/b]管线：先在渲染时捕获游戏实际绘制的地形、背景墙、液体与动态图元，重建为分层 G-Buffer，再在 GPU 上求解阴影天空光、局部辐射度级联与彩色漫反射反弹，结合参与介质体积雾与丁达尔光束，最后合成回原版屏幕目标。原版像素贴图美术保持不变，只升级其上的真实光影与空间氛围。
+
+[h2]核心特性[/h2]
+[list]
+[*][b]真实几何遮蔽：[/b]直接根据实际可见几何体计算遮挡，光线会在实体砖块、斜坡、平台和树冠处被正确挡住，不再从墙角或拐角漏光。
+[*][b]彩色反弹与溢色：[/b]火把、岩浆、晶莹宝石块、发光蘑菇及油漆物块会把光色漫反射并染色到周围表面。
+[*][b]日月方向阴影与大气天穹：[/b]具备柔和半影的太阳/月光定向照射、Rayleigh/Mie 大气散射天穹、太阳圆盘与日晕，以及可选的参与介质体积雾和丁达尔（God Rays）光柱。
+[*][b]语义 PBR 材质表：[/b]内置 43 类语义材质（ID 0..42），驱动吸光率、粗糙度、高光反射与自发光强度；所有材质属性均可直接在游戏内面板编辑并持久化保存。
+[*][b]24 小时天色样条编辑器：[/b]支持逐时段调节太阳辐照度、天顶/地平线颜色、环境光底色、雾效浓度等参数；也可以一键关闭天色接管，只保留全局光照。
+[*][b]自动性能分级与预设：[/b]启动时自动评估显卡性能并在帧预算内分配 GI 精度；提供 3 套视觉风格预设（[i]自然 Natural / 绚丽 Vibrant / 简约 Plain[/i]）与 4 档性能预设（[i]质量 Quality / 平衡 Balanced / 速度 Speed / 极速 Ultra Speed[/i]）。
+[/list]
+
+[h2]快捷键与操作[/h2]
+[list]
+[*][b]F6[/b] — 打开控制面板（含视觉与大气、全局光照、物块光照、性能与管线、诊断与监控 5 个分页，顶部另有「[i]材质库[/i]」与「[i]天色编辑[/i]」按钮）。其中「[i]启用全局光照 / GI enabled[/i]」开关可随时瞬间回退至原版光照，无需重启或卸载。
+[*][b]导出诊断数据[/b] — 默认不绑定快捷键（避免误触）；反馈 Bug 或排查卡顿时，可在「[i]设置 → 控制[/i]」中为其分配按键并一键导出诊断文件。
+[*][b]F6 或面板右上角 [X][/b] — 关闭控制面板（材质编辑器的世界取样吸管模式下可按 [b]Esc[/b] 退出取样）。所有按键均可在游戏「[i]设置 → 控制[/i]」中自定义修改。
+[/list]
+
+[h2]运行环境要求[/h2]
+[list]
+[*][b]仅限 Windows 系统：[/b]本模组强依赖 Windows Direct3D 11 渲染后端；若在 Linux / macOS 等非 Windows 系统加载，会在模组加载阶段直接报错中止。
+[*][b]tModLoader 稳定版（stable）。[/b]
+[*][b]支持 Compute Shader（cs_5_0）的 Direct3D 11 硬件显卡：[/b]若检测到 WARP / Microsoft 基本渲染驱动等软件渲染器，启动时会自动禁用 GI 以避免卡死。
+[*][b]纯客户端模组：[/b]仅需在自己客户端安装，多人联机时服务器和其他未安装该模组的玩家均不受影响。
+[/list]
+
+[h2]兼容性与已知限制[/h2]
+[list]
+[*]与其他修改原版光照系统或接管渲染管线的模组不兼容，请勿同时启用。
+[*]若其他模组通过 [i]ModifyTransformMatrix[/i] 修改世界变换矩阵，可能导致屏幕对齐偏移（日志中会输出 MISMATCH 提示）。
+[*]玩家、NPC、弹幕等实体仅依据屏幕捕获的 Albedo 进行重光照，缺乏地形那样的法线与材质分层细节。
+[*]切换游戏分辨率时会重建渲染缓冲，期间会短暂丢失 1 帧光照。
+[/list]
+
+[h2]配置文件与问题反馈[/h2]
+画质与性能设置保存在 [code]Documents/My Games/Terraria/tModLoader/ModConfigs/RadianceCascadesTML/quality.json[/code]，天空与群系预设保存在 [code]ModConfigs/RadianceCascadesTML_SkyPresets/[/code]，语义材质表保存在 [code]Documents/My Games/Terraria/tModLoader/RadianceCascades/materials.json[/code]（删除对应文件即可在下一次启动时恢复默认设置）。反馈问题时，可在「设置 → 控制」绑定并触发「[i]导出诊断数据[/i]」生成诊断报告，连同显卡型号及屏幕分辨率一起附上。
+
+[hr][/hr]
+
+[h1]Lumium — Radiance Cascades Global Illumination (English)[/h1]
+
+Terraria paints light with a per-tile lookup table. Lumium replaces that with a deferred, GPU-solved [b]Radiance Cascades global illumination (GI)[/b] pass: the world is captured as Terraria draws it, rebuilt into a layered G-buffer, lit with shadowed sky light, radiance cascades, coloured bounce light, and optional volumetric fog / Tyndall god rays, then composited back into Terraria's own screen target. Vanilla pixel art stays untouched — only the lighting and atmosphere on top of it change.
+
+[h2]What it does[/h2]
+[list]
+[*][b]Real occlusion.[/b] Light is occluded by the geometry you can actually see, stopping cleanly at walls, slopes, platforms, and tree canopies instead of leaking through corners.
+[*][b]Coloured bounce.[/b] Torches, lava, gemspark, glowing mushrooms, and painted blocks bleed their colour onto nearby surfaces.
+[*][b]Shadowed sun, moon & volumetric fog.[/b] Directional light with soft penumbra, a Rayleigh/Mie sky dome with sun disk and corona, participating-media volumetric fog, and Tyndall god rays.
+[*][b]Semantic PBR materials.[/b] 43 semantic material IDs (0..42) drive absorption, roughness, specular, and emission. Every property can be edited in game and saved to disk.
+[*][b]24 h sky spline editor.[/b] Edit sun irradiance, zenith/horizon colour, ambient floor, fog parameters, and more across the day-night cycle — or leave the vanilla sky untouched and keep only the GI.
+[*][b]Auto GPU tiering & presets.[/b] Ranks the GPU at startup to pick a GI precision inside a frame budget, with three visual style presets ([i]Natural, Vibrant, Plain[/i]) and four performance tiers ([i]Quality, Balanced, Speed, Ultra Speed[/i]).
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F6[/b] — Open the control panel (Visual, Global, Tile Light, Perf, Diagnostics tabs, plus [i]Materials[/i] and [i]Sky Edit[/i] header buttons). Row [i]GI enabled[/i] switches cleanly back to unmodded vanilla lighting at any time without restarting.
+[*][b]Export Diagnostics[/b] — Unbound by default; assign a key in [i]Settings → Controls[/i] whenever you need to dump a diagnostics report.
+[*][b]F6[/b] or the top-right [b][X][/b] button — Close the panel ([b]Esc[/b] cancels eyedropper pick mode in the Material Editor). All keybinds can be changed in [i]Settings → Controls[/i].
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*][b]Windows only.[/b] Only the Windows Direct3D 11 backend is supported; attempting to load the mod on Linux or macOS immediately raises a load error and aborts loading.
+[*]tModLoader on the [b]stable[/b] branch.
+[*]A Direct3D 11 GPU with compute shader support ([i]cs_5_0[/i]). Software renderers (WARP / Basic Render Driver) are detected at startup and automatically disable GI.
+[*][b]Client-side only.[/b] Install on your client only; dedicated servers do not need it and vanilla/other clients are unaffected.
+[/list]
+
+[h2]Compatibility and known limitations[/h2]
+[list]
+[*]Not compatible with other lighting or renderer overhaul mods.
+[*]Mods that alter the world transform via [i]ModifyTransformMatrix[/i] can break screen-space alignment (logged as a MISMATCH warning).
+[*]Entities (players, NPCs, projectiles) are relit from their captured screen albedo only, so they have less surface detail than tiles.
+[*]Changing resolution rebuilds the G-buffer and GI targets, costing one frame of lighting.
+[/list]
+
+[h2]Settings and feedback[/h2]
+Quality settings are stored in [code]Documents/My Games/Terraria/tModLoader/ModConfigs/RadianceCascadesTML/quality.json[/code], sky/biome presets under [code]ModConfigs/RadianceCascadesTML_SkyPresets/[/code], and material overrides in [code]Documents/My Games/Terraria/tModLoader/RadianceCascades/materials.json[/code] (deleting a file restores its defaults on the next launch). When reporting issues, bind and trigger [i]Export Diagnostics[/i] in [i]Settings → Controls[/i] and attach the exported report together with your GPU model and resolution.
+
+[h2]Credits[/h2]
+Rendering and GI pipeline by the Lumium authors. Uses [url=https://github.com/amerkoleci/Vortice.Windows]Vortice.Windows[/url] (MIT) for Direct3D 11 bindings, bundled under its own license.

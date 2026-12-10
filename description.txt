@@ -1,0 +1,21 @@
+Lumium — 全局光照光影 / Radiance Cascades GI
+
+【中文简介】
+使用基于 GPU 延迟渲染与级联辐射度（Radiance Cascades）的全局光照管线替换原版逐格光照：完整捕获游戏实际绘制的地形、墙体、液体与动态图元为分层 G-Buffer，结合阻塞遮蔽、彩色漫反射反弹、日月方向阴影、体积雾与丁达尔光束，合成回原版屏幕画面。保留原版像素美术，只升级光照与大气氛围。
+  * 真实几何遮蔽：墙角、斜坡与树冠不再漏光。
+  * 彩色反弹光照：火把、岩浆、晶莹宝石块、发光蘑菇等可将色彩漫反射到周围表面。
+  * 大气天穹与体积光：24 小时天空/太阳样条曲线编辑器、体积雾与丁达尔光柱（也可保留原版天空，仅开启全局光照）。
+  * 43 类语义材质表（ID 0..42），提供 3 套视觉风格预设（另含自定义）与 4 档性能预设，支持游戏内实时调节并保存。
+  * 按 F6 打开控制面板（可在控制设置中改键，面板内可一键关闭 GI 回退原版）；诊断导出快捷键默认留空，需要时可在「设置 → 控制」绑定。
+仅支持 Windows（需支持 Compute Shader 的 Direct3D 11 显卡；非 Windows 平台加载将直接报错中止）。纯客户端模组，联机时服务端无需安装；与其他光照或渲染重制类模组不兼容。
+
+[English]
+Replaces Terraria's per-tile lookup lighting with a deferred, GPU-solved Radiance Cascades global illumination (GI) pipeline. The world is captured as Terraria draws it into a layered G-buffer, lit with shadowed sky light, coloured bounce light, and optional volumetric fog / Tyndall god rays, then composited back into Terraria's own screen target.
+  * Real geometry occlusion — light stops at walls, slopes, platforms, and tree canopies.
+  * Coloured bounce light from torches, lava, gemspark, and glowing blocks.
+  * Directional sun/moon penumbra, Rayleigh/Mie sky dome, volumetric fog, and Tyndall shafts, plus a 24 h sky spline editor (or keep the vanilla sky untouched).
+  * 43 semantic material classes (ID 0..42), 3 visual style presets (+ Custom) and 4 performance tiers, editable in game and saved to disk.
+  * Press F6 for the control panel (rebindable in Controls; instant fallback to vanilla lighting). Diagnostics export has no default keybind and can be bound in Settings -> Controls if needed.
+Windows only (Direct3D 11 GPU with cs_5_0 compute shader support; loading on non-Windows platforms will fail immediately). Client-side only: servers do not need it. Not compatible with other lighting or renderer overhauls.
+
+Version {ModVersion} — see the Steam Workshop page for full details, controls, and known limitations.

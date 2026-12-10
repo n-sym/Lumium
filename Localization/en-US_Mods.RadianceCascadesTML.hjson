@@ -1,0 +1,936 @@
+Keybinds: {
+	ToggleSettingsPanel.DisplayName: Toggle Settings Panel
+	ExportDiagnostics.DisplayName: Export Diagnostics
+}
+
+UI: {
+	PanelTitle: Lumium - Control Panel
+	CloseTooltip: Close
+	SkyEditorButton: Sky Edit
+	SkyEditorButtonTip: Open the 24 h sky & sun spline editor
+	SkyEditorButtonTipOff: Sky takeover OFF (Visual > Sky takeover). Opens editor anyway
+	MaterialEditorButton: Materials
+	MaterialEditorButtonTip: Open Material Editor & World Tile Inspector
+	ManualFogTip: Switched to Manual fog controls
+	FooterDefault: Left-Click / Drag sliders | Right-Click any row to reset
+	ResetSuffix: Reset to
+	HudButton: HUD: {0}
+	HudToggleTooltip: Toggle Mini Performance HUD overlay on screen
+	ManualHierarchyTip: Switched to Manual mode (Cascade parameters unlocked)
+	AdvancedClosed: ▶ Advanced Options ({0} items)
+	AdvancedOpen: ▼ Advanced Options (Click to collapse)
+	AdvancedTip: Left-Click to toggle Advanced Options for this tab | Right-Click to toggle for all tabs
+	AdvancedHint: "[Expand]"
+	AdvancedHintOpen: "[Collapse]"
+
+	Chat: {
+		DiagExported: Diagnostics exported ({0} frames) -> {1}
+		DiagExportFailed: Diagnostics export failed - see client.log
+		DumpWritten: Dump written -> {0}
+		DumpFailed: Dump failed - see client.log
+	}
+
+	Presets: {
+		StyleLabel: Style
+		Natural: Natural
+		NaturalTip: Style [Natural]: 1:1 Terraria colors, balanced GI & dynamic weather fog
+		Vibrant: Vibrant
+		VibrantTip: Style [Vibrant]: Heavy HDR bloom, vivid colored GI bounce, strong rim light & SSS
+		Plain: Plain
+		PlainTip: Style [Plain]: Crisp vanilla-faithful lighting with bloom & rim light off and subtle 0.1x dynamic fog/Tyndall
+		Custom: Custom
+		CustomTip: Style [Custom]: Restore your saved custom visual settings
+		CustomEmptyTip: Style [Custom]: Edit any visual setting to automatically save a custom style
+	}
+
+	PerfPresets: {
+		PerfLabel: Perf
+		Quality: Quality
+		QualityTip: Performance [Quality]: 25 px²/tile GI + Full Barycentric 3-Ray Bilinear Fix + Cone-Matched RC
+		Balanced: Balanced
+		BalancedTip: Performance [Balanced]: 16 px²/tile GI + Full Barycentric 3-Ray Bilinear Fix + Cone-Matched RC
+		Speed: Speed
+		SpeedTip: Performance [Speed]: 9 px²/tile GI + Adaptive Bilinear 4x + Barycentric 3-Ray + SDF Tube + Cone-Matched RC
+		UltraSpeed: Ultra
+		UltraSpeedTip: Performance [Ultra]: 4 px²/tile GI + Adaptive Bilinear 4x + Barycentric 3-Ray + SDF Tube + Cone-Matched RC
+	}
+
+	Tabs: {
+		Visual: Visual
+		Global: Global
+		DiffuseLight: Tile Light
+		Perf: Perf
+		Diag: Diagnostics
+	}
+
+	Sections: {
+		ColorExposure: Color & Exposure
+		BloomDetail: Bloom & Detail
+		SkyFog: Sky, Fog & Tyndall
+		CompositeGuard: Composite Protection
+		GiPropagation: Propagation & Material
+		SunSky: Sun & Sky
+		Emitters: Emitters & Color
+		SkyGeometry: Sky Penetration Geometry
+		SourceCompression: Single-Source Dynamic Range
+		MultiLightExtinction: Multi-Light Cap & Extinction
+		TileLightCore: Core Controls
+		TileLightDiffusion: Seed & Diffusion
+		TileLightMasks: Layer Blend Masks
+		PerfCore: Core Performance
+		CascadeHierarchy: Cascade Hierarchy
+		MergeReproj: Merge Fix & Reprojection
+		ConeMarch: Cone-Matched RC & Marching
+		AmortCache: Multi-Frame Amortization & Cache
+		WorldRt: World Layer RT Scheduling
+		DiagViews: Visual Diagnostics
+		DiagTest: Ground-Truth Testing
+	}
+
+	Sky: {
+		Title: Sky & Atmosphere - 24h Spline Editor
+		TitleBiomes: Sky & Atmosphere - Biome & Dynamic Fog
+		ViewCurves: 24h Sky Curves
+		ViewBiomes: Biome & Dynamic Fog
+		BuiltIn: (built-in)
+		PresetMissing: sky preset unavailable (see log)
+		BtnNew: New
+		BtnSave: Save
+		BtnReload: Reload
+		StatusOff: takeover OFF - vanilla sky (curves still editable)
+		StatusNoState: no state yet (open a world)
+		StatusLine: T {0:F2}h  sun {1:F2},{2:F2},{3:F2}  amb {4:F3},{5:F3},{6:F3}  bM {7:F2}  g {8:F2}  atmo {9:F2}
+		KeyInfo: t = {0}   v = {1:F3}   keys = {2}
+		KeyHint: keys = {0}   (double-click the curve to insert, right-click a key to delete)
+		SelectedKeyColour: selected key colour
+		Live: live
+		FooterHint: opened from the control panel    drag key/handle   right-click deletes   double-click inserts   wheel zooms
+
+		Tracks: {
+			0: Sun Irradiance
+			1: Sky Zenith
+			2: Sky Horizon
+			3: Ambient Floor
+			4: Sun Intensity
+			5: Rayleigh Density
+			6: Aerosol Density
+			7: Mie Anisotropy
+			8: Sun Disk Size
+			9: Corona Intensity
+			10: Vanilla Blend
+		}
+
+		Modes: {
+			0: Auto
+			1: Smooth
+			2: Free
+			3: Broken
+			4: Linear
+			5: Const
+		}
+
+		Sliders: {
+			0: Dome strength
+			1: Sky authority
+			2: Aureole gain
+			3: Hue authority
+			4: Radiance scale
+			5: Ambient scale
+			6: Ambient gamma
+			7: Dome resolution
+			8: Fog strength
+			9: Fog density
+			10: Fog depth
+			11: Tyndall shafts
+			12: Fog knee
+			13: Preview hour
+		}
+
+		Toggles: {
+			Takeover: "[x] Takeover"
+			CloudReshade: "[x] Cloud takeover"
+			WriteColours: "[x] Write colours"
+			SkyDome: "[x] Sky dome"
+			Fog: "[x] Volumetric fog"
+			AutoFog: "[x] Auto fog"
+			AllChannels: "[x] All channels"
+			DomeDumps: "[x] Dome dumps"
+		}
+	}
+
+	Biomes: {
+		PrevTip: Previous biome (Click or Mouse Wheel)
+		NextTip: Next biome (Click or Mouse Wheel)
+		GridExpandTip: Click to expand/collapse Biome Grid ({0} entries)
+		FollowLive: Live: {0}
+		FollowLiveTip: Jump to the strongest biome currently around the player
+		LiveTelemetry: Hum {0:F0}%  Aero {1:F2}  Sig {2:F2}  Str {3:F0}%  Tyn {4:F2}  Dep {5:F2}
+		AutoFogOn: Auto Fog: ON
+		AutoFogOff: Auto Fog: OFF
+		AutoFogTip: Automatically drives Volumetric Fog & Tyndall intensity from weather humidity, aerosol load, and biomes
+		PresetNatural: Natural+
+		PresetMist: Mist
+		PresetClear: Crisp Clear
+		PresetTip: Apply atmosphere preset '{0}' across all biomes
+		StatusPreset: Applied preset: {0}
+		GridCardTip: "#{0:D2} {1} | L-Click: Select & Close | R-Click: Pin Grid"
+		BlendedPreview: Live Blended Style (Fog / Horizon / Ambient):
+		ActiveMix: Active Mix: {0}
+		WeatherLine: Rain {0:F0}%  PostRain {1:F0}%  Cloud {2:F0}%  Sand {3:F0}%
+		AtmoLine: Atmo {0:F2}  Wind {1:+0.00;-0.00}  CaveFade {2:F0}%  Clock {3:F2}h
+		BtnResetOne: Reset Biome
+		StatusSaved: Saved to biome_styles.json
+		StatusReloaded: Reloaded from biome_styles.json
+		StatusResetOne: Reset {0} to default
+		StatusResetAll: Reset all biome styles to defaults
+		FooterHint: L-Click/Drag sliders  |  R-Click any slider to reset  |  Saved to biome_styles.json
+
+		Names: {
+			Forest: Forest (Base)
+			Jungle: Jungle
+			Corruption: Corruption
+			Crimson: Crimson
+			Hallow: Hallow
+			Mushroom: Mushroom
+			Snow: Snow
+			Desert: Desert
+			Beach: Beach / Ocean
+			Graveyard: Graveyard
+			Shimmer: Shimmer
+			Underworld: Underworld
+			BloodMoon: Blood Moon
+			Eclipse: Solar Eclipse
+		}
+
+		Props: {
+			HumidityBias: Humidity Bias
+			HumidityBiasTip: Moisture contribution added to dynamic air humidity (Jungle +, Desert -)
+			AerosolBias: Aerosol Bias
+			AerosolBiasTip: Airborne particulate/haze load added to Mie scattering
+			FogSigmaMul: Fog Density Mul
+			FogSigmaMulTip: Multiplier on volumetric extinction sigma in this biome
+			TyndallMul: Tyndall Mul
+			TyndallMulTip: Multiplier on directional God Rays and local volumetric light cones
+			DepthMul: Depth Mul
+			DepthMulTip: Multiplier on 2.5D atmospheric air-column depth thickness
+			SunMul: Sun Transmit Mul
+			SunMulTip: Direct sunlight/moonlight transmission factor through biome atmosphere
+			CoronaMul: Corona Mul
+			CoronaMulTip: Solar aureole / forward scatter halo intensity multiplier
+			FogTintWeight: Fog Tint Mix
+			FogTintWeightTip: Blend weight between neutral sky horizon scatter and biome Fog Tint
+			FogTintR: Fog Tint R
+			FogTintRTip: Biome volumetric mist scattering albedo Red
+			FogTintG: Fog Tint G
+			FogTintGTip: Biome volumetric mist scattering albedo Green
+			FogTintB: Fog Tint B
+			FogTintBTip: Biome volumetric mist scattering albedo Blue
+			TintWeight: Sky Tint Mix
+			TintWeightTip: How strongly this biome's Horizon/Ambient tints shift the sky colors
+			HorizonR: Horizon Tint R
+			HorizonRTip: Sky zenith & horizon color multiplier Red
+			HorizonG: Horizon Tint G
+			HorizonGTip: Sky zenith & horizon color multiplier Green
+			HorizonB: Horizon Tint B
+			HorizonBTip: Sky zenith & horizon color multiplier Blue
+			AmbientR: Ambient Tint R
+			AmbientRTip: Hemisphere ambient floor color multiplier Red
+			AmbientG: Ambient Tint G
+			AmbientGTip: Hemisphere ambient floor color multiplier Green
+			AmbientB: Ambient Tint B
+			AmbientBTip: Hemisphere ambient floor color multiplier Blue
+		}
+	}
+
+	Debug: {
+		LegendTitle: Diagnostic Legend: {0}
+
+		Sss: {
+			Title: SSS additive layer (wide blur minus narrow blur, damped by material):
+			NoteZero: • Uniformly lit surfaces stay black (no scatter residual)
+			NoteWhere: • Bright = wide-range diffusion around edges and openings
+			NoteThin: • Attenuated by optical depth: leaves, water, and glass pass; stone blocks
+			NoteRow: • Slider controls both gain and blur radius (0 = off)
+		}
+
+		GiVsBlock: {
+			Title: Live dominance comparison: TileLight (CornerLight) vs RC GI (Cascade 0):
+			NoteBl: • Red / Magenta : TileLight (CornerLight) wins max() here
+			NoteGi: • Green / Cyan  : RC GI (Cascade 0) wins max() here
+			NoteTip: • Tune the Tile Light sliders (Tab 2) to watch TileLight recede into solid interiors
+		}
+
+		Absorption: {
+			Title: Optical depth σ_t [1/tile] mapped via Turbo colormap [0.0 .. 2.0+]:
+			TickAir: 0.0 Air / Wall
+			TickCanopy: 0.3 Canopy
+			TickSemi: 0.8 Semi
+			TickTerrain: 1.2 Dirt/Stone
+			TickDense: 2.0+ Dense
+			NoteFoliage: • Foliage/Canopy (0.30): Soft light penetration into leaves
+			NoteTerrain: • Dirt (1.15) / Stone (1.20): Standard opaque terrain (blocks rays)
+			NoteTuning: • Tuning: Modify absorption via the Materials button or materials.json
+		}
+
+		LayerTag: {
+			Title: Companion G-Buffer structural layer tag (rasterized per layer):
+
+			Tag: {
+				0: Tag 1 - Wall
+				1: Tag 2 - Non-Solid
+				2: Tag 3 - Solid
+				3: Tag 4 - Water
+				4: Tag 5 - TransSolid
+			}
+
+			Desc: {
+				0: Background walls (cascade GI + soft penumbra)
+				1: Decorations, furniture, trees, canopies, torches, flora
+				2: Opaque terrain tiles and slopes (dual-grid light blockers)
+				3: Liquids (water, honey, lava, waterfalls)
+				4: Light-passing solids (glass, clouds, ice, slime)
+			}
+		}
+
+		Emissive: {
+			Title: Companion G-Buffer Alpha: Emissive source luminance:
+			TickUnlit: 0.0 Unlit
+			TickTorch: 1.0 Unit Torch (1 Td)
+			TickOverdrive: >1.0 Overdrive
+			NoteEmitters: • Torches, campfires, lava, glowmasks, glowing mushrooms
+			NoteInjection: • Injected into Cascade 0 & TileLight at RAD_PER_UNIT_EMIT (2.00)
+		}
+
+		MaterialId: {
+			Title: Normalized PBR Material Table index: float3(ID/255, ID/255, 0):
+			NoteRange: • Material IDs 0..43, grouped by family
+			NoteEdit: • Use the Materials button at the top to inspect and edit properties per ID
+		}
+
+		Coverage: {
+			Title: G-Buffer subpixel geometric coverage (MergedG0.R):
+			NoteEmpty: • 0.0 (Black) : Empty texel (sky/air)
+			NoteFull: • 1.0 (White) : Fully occupied tile geometry texel
+		}
+
+		Normal: {
+			Title: Screen-space surface normal: float3(N * 0.5 + 0.5):
+			NoteRed: • Red (+X): Surface facing Right
+			NoteGreen: • Green (+Y): Surface facing Down
+			NoteBlue: • Blue (+Z): Surface facing camera
+		}
+
+		Default: {
+			Title: Full-screen diagnostic pass rendering on primary RT.
+			NoteMode: • Current mode: {0}
+			NoteDrag: • Drag the 'Relight view' slider to cycle diagnostic buffers
+			NotePick: • Select 7 (Layer Tag) or 8 (Absorption) for G-Buffer diagnostics
+		}
+	}
+
+	Common: {
+		On: ON
+		Off: OFF
+		Auto: AUTO
+		AutoRec: AUTO (Rec)
+		Manual: MANUAL
+		InactiveParent: Parent OFF
+	}
+
+	Enums: {
+		ToneMap: {
+			0: 0: Terraria Natural
+			1: 1: Reinhard Soft
+			2: 2: ACES Filmic
+			3: 3: Punchy Filmic
+		}
+
+		RtMode: {
+			0: Vanilla
+			1: Force Redraw
+			2: Incremental Draw
+		}
+
+		FilterBgLocalGi: {
+			0: Off
+			1: Above Horizon
+			2: All
+		}
+
+		MergeFix: {
+			0: Off
+			1: Bilinear 4x
+			2: Interlaced 1x
+			3: Nearest 1x
+			4: TileClamp 1x
+		}
+
+		RefRaymarch: {
+			0: 0: Off (RC)
+			1: 1: 64 spp
+			2: 2: 256 spp
+			3: 3: 512 spp
+			4: 4: 1024 spp
+		}
+
+		CascadeAmort: {
+			0: 0: Off
+			1: 1: Near Full-Rate
+			2: 2: Adaptive Full
+		}
+
+		CascadeAmortPeriod: {
+			0: 0: Auto (30Hz)
+			1: 1: 2 Frames
+			2: 2: 3 Frames
+			3: 3: 4 Frames
+		}
+
+		AmortAuxPasses: {
+			0: 0: Off
+			1: 1: Balanced
+			2: 2: Max (120fps)
+		}
+
+		DebugView: {
+			0: 0: Off
+			1: 1: Cascade0 (Direct)
+			2: 2: ScatterMip 1
+			3: 3: ScatterMip 2
+			4: 4: ScatterMip 3
+			5: 5: SDF + Emissive
+			6: 6: TileLight
+			7: 7: WorldData
+			8: 8: Material Albedo
+			9: 9: Emitters
+		}
+
+		RelightDbg: {
+			0: 0: Final Composite
+			1: 1: GI Light Field
+			2: 2: Unlit Albedo
+			3: 3: TileLight
+			4: 4: Scattered GI
+			5: 5: G-Buffer Coverage
+			6: 6: G-Buffer Material ID
+			7: 7: G-Buffer Layer Tag
+			8: 8: Material Absorption
+			9: 9: Surface Normal
+			10: 10: (Reserved)
+			11: 11: Alignment Probe
+			12: 12: Emissive Strength
+			13: 13: Corner LUT Parity
+			14: 14: Tile Rim Light
+			15: 15: SSS Layer
+			16: 16: GI vs TileLight
+		}
+	}
+
+	Rows: {
+		CascadeCount: {
+			Label: Cascade count
+			Tooltip: Number of radiance cascade levels (locked when Auto Hierarchy is active)
+		}
+
+		CascadeInterval: {
+			Label: Cascade interval
+			Tooltip: Base ray step distance for cascade 0 (locked when Auto Hierarchy is active)
+		}
+
+		Precision: {
+			Label: Precision (px^2/tile)
+			Tooltip: GI resolution in px^2/tile (1/4/9/16/25/49/64). Higher = sharper light edges, GPU cost grows roughly with the square
+		}
+
+		Exposure: {
+			Label: Exposure
+			Tooltip: Overall scene exposure multiplier (1.00 = vanilla reference)
+		}
+
+		ToneMapping: {
+			Label: Tone mapping
+			Tooltip: Highlight rolloff and tone curve ('Terraria Natural' preserves 1:1 sprite colors)
+		}
+
+		Bloom: {
+			Label: Bloom
+			Tooltip: Glow halo intensity around bright emitters (lava, torches, light swords)
+		}
+
+		BloomEnabled: {
+			Label: Global bloom
+			Tooltip: Global post-processing HDR bloom (on by default; turn off if another mod provides bloom)
+		}
+
+		LightScale: {
+			Label: Light scale
+			Tooltip: Master light intensity multiplier for all emitters (1.00 = default)
+		}
+
+		BlockAbsorption: {
+			Label: Tile absorption
+			Tooltip: Light absorption strength of solid tiles (1.00 = default)
+		}
+
+		BlockExtinction: {
+			Label: Tile extinction
+			Tooltip: Deep-underground light cutoff threshold to eliminate subterranean light leaks
+		}
+
+		ScatterSSS: {
+			Label: Scatter (SSS)
+			Tooltip: Additive subsurface scattering on top of direct light, unaffected by tile light. Controls both strength and blur radius; leaves, glass, and water let light pass while stone stays dark (0 = off)
+		}
+
+		TemporalResolve: {
+			Label: Temporal Denoising (TAA)
+			Tooltip: Smooths lighting using history frames to reduce noise and flickering (recommended)
+		}
+
+		BlockLight: {
+			Label: Tile light
+			Tooltip: Smooth diffusion of vanilla tile light across corners and tiles
+		}
+
+		SunSkyLight: {
+			Label: Sun / sky light
+			Tooltip: Injects directional sunlight and sky dome light into the world
+		}
+
+		DiffuseBounce: {
+			Label: Diffuse bounce
+			Tooltip: Secondary bounce color bleeding strength (0 = off, 0.12 = recommended)
+		}
+
+		BilinearFix: {
+			Label: Cascade merge fix
+			Tooltip: Parallax/ringing fix when merging cascades: Off, Bilinear 4x (highest quality), Interlaced 1x, Nearest 1x, or TileClamp 1x
+		}
+
+		DirtySkipJFA: {
+			Label: Dirty-skip JFA
+			Tooltip: Reuses distance data when tiles and player are static to reduce GPU load
+		}
+
+		RelightView: {
+			Label: Relight view
+			Tooltip: Full-screen diagnostic view for G-Buffer and intermediate lighting passes
+		}
+
+		DebugThumbnail: {
+			Label: Corner PiP Monitor
+			Tooltip: Corner picture-in-picture preview for intermediate buffer passes
+		}
+
+		GiEnabled: {
+			Label: GI enabled
+			Tooltip: Master GI switch. Turning off falls back to unmodded vanilla lighting
+		}
+
+		SkyEnabled: {
+			Label: Sky takeover
+			Tooltip: Master sky switch. Off = vanilla sky, sun and light tints
+		}
+
+		SourceSoftCompress: {
+			Label: Source soft-compress
+			Tooltip: Compresses extremely bright lights to prevent blown-out white areas
+		}
+
+		EmitterSelfSat: {
+			Label: Emitter self-sat
+			Tooltip: Limits multi-tile large light emitters from over-brightening themselves
+		}
+
+		MultiLightSoftCap: {
+			Label: Multi-light soft cap
+			Tooltip: Soft maximum brightness ceiling for rooms crowded with torches
+		}
+
+		ConservativeFusion: {
+			Label: Conservative fusion
+			Tooltip: Merges direct, tile, and scattered light conservatively to prevent over-exposure
+		}
+
+		CoreSelfGlowLerp: {
+			Label: Core self-glow lerp
+			Tooltip: Prevents light emitters from washing out their own sprite texture details
+		}
+
+		SourceScale: {
+			Label: Source scale
+			Tooltip: Global multiplier on raw vanilla light emitter brightness (1.00 = default)
+		}
+
+		SourceKnee: {
+			Label: Source knee
+			Tooltip: Threshold below which dim light sources are kept uncompressed
+		}
+
+		SourceShoulder: {
+			Label: Source shoulder
+			Tooltip: Transition range for smoothing bright lights into the compression zone
+		}
+
+		SourceSaturation: {
+			Label: Source saturation
+			Tooltip: Color saturation multiplier for colored light emitters
+		}
+
+		RtManagement: {
+			Label: Composite Mode
+			Tooltip: World layer composition strategy: Vanilla (staggered 15Hz) / Force Redraw (sync) / Incremental (on-demand + strip scroll, lowest CPU, recommended)
+		}
+
+		AutoHierarchy: {
+			Label: Auto hierarchy
+			Tooltip: Automatically solves cascade count and ray step for your resolution and zoom
+		}
+
+		LightMargin: {
+			Label: Light margin (tiles)
+			Tooltip: Off-screen lighting simulation border (12 = fastest, 20 = recommended, 28 = wide)
+		}
+
+		RtRefresh: {
+			Label: RT refresh (frames)
+			Tooltip: Minimum frame gap between non-static world redraws in Force Redraw or Incremental Draw (default 4; counted in frames, so a higher frame rate refreshes sooner)
+		}
+
+		ScrollWorldRts: {
+			Label: Tile strip scroll
+			Tooltip: Active in Incremental / Force Redraw: shifts existing world pixels on the GPU and repaints only newly exposed strips (on by default; disable if a modded tile glitches)
+		}
+
+		SolidAnalytic: {
+			Label: Opaque solid cutoff
+			Tooltip: On: opaque tiles (wood, stone, dirt, brick) block light immediately with no wall bleed (recommended). Off: legacy gradual penetration through solid tiles. Liquids and foliage always transmit light normally
+		}
+
+		SkyTaps: {
+			Label: Sky window taps
+			Tooltip: Sky-visibility samples per unoccluded ray segment. 3 = smoother courtyards and openings, 1 = fastest (single sample)
+		}
+
+		MarchCapScale: {
+			Label: March steps scale
+			Tooltip: Multiplier on max ray steps per cascade (1.00 = default; lower = faster)
+		}
+
+		SkyEscapeDepth: {
+			Label: Sky escape depth
+			Tooltip: Diffuse skylight reach in tiles. Smaller = skylight reaches deeper into narrow openings; larger = only wide openings receive full skylight
+		}
+
+		SunEscapeDepth: {
+			Label: Sun escape depth
+			Tooltip: Directional sun beam reach in tiles. Higher = longer crisp shadows under overhangs and cliffs
+		}
+
+		SkyWindowGain: {
+			Label: Skylight transmission
+			Tooltip: Open-sky window transmission (1.00 = default). Lower values dim light entering through openings
+		}
+
+		RimLight: {
+			Label: Tile rim light
+			Tooltip: Adds directional GI rim lighting along exposed solid tiles and tree canopies (0 = off)
+		}
+
+		FilterBgLocalGi: {
+			Label: Isolate distant BG
+			Tooltip: Stops foreground lights and near-tile AO from projecting onto distant backgrounds: Above Horizon (default, keeps underground cavern BG GI), All, or Off
+		}
+
+		FogStrength: {
+			Label: Volumetric fog
+			Tooltip: Volumetric fog strength (0 = off; suppresses sky mist underground). Dragging switches Auto fog to Manual
+		}
+
+		FogTyndall: {
+			Label: Tyndall shafts
+			Tooltip: Directional solar/lunar God Rays and local volumetric light cones (dragging switches Auto fog to Manual)
+		}
+
+		AutoFog: {
+			Label: Auto fog (Dynamic)
+			Tooltip: Automatically drives fog strength, density, depth, and Tyndall shafts from weather humidity, aerosol load, and biomes
+		}
+
+		FogFinalScale: {
+			Label: Fog & Tyndall scale
+			Tooltip: Final intensity multiplier for volumetric fog and Tyndall shafts (works with Auto fog; 0 = off, 1.00 = default)
+		}
+
+		CloudTakeover: {
+			Label: Cloud takeover
+			Tooltip: Directional pixel-art reshading for vanilla clouds and overcast skies (Off = vanilla clouds)
+		}
+
+		WindowLightGain: {
+			Label: Window ambient light
+			Tooltip: Daylight & stained-glass ambient light radiating indoors through framed glass windows (0 = off; requires Sun / sky light)
+		}
+
+		BlockLightEmitScale: {
+			Label: Emitter inject
+			Tooltip: How much direct self-emission (torches, AddLight, lantern) seeds into TileLight (0.00 = diffuse Cascade 0 only)
+		}
+
+		BlockLightMipMix: {
+			Label: Scatter mix
+			Tooltip: Fraction of ScatterMip1 blended into TileLight's GI seed (0.00 = pure Cascade 0, 0.30 = default)
+		}
+
+		BlockLightAirSpread: {
+			Label: Air diffusion
+			Tooltip: How freely TileLight diffuses through open air tiles (0.00 = no sideways air spread into shadows)
+		}
+
+		BlockLightSolidSpread: {
+			Label: Solid diffusion
+			Tooltip: How freely TileLight diffuses through solid tiles (0.00 = surface intake only)
+		}
+
+		BlockLightPersistence: {
+			Label: Temporal hold
+			Tooltip: Cross-frame persistence of TileLight (0.00 = single-frame diffusion, 1.00 = default multi-frame flood)
+		}
+
+		BlockLightGain: {
+			Label: Intensity
+			Tooltip: Master multiplier on TileLight during final composite and fog passes (0.00 = pure GI)
+		}
+
+		BlockLightAirWallMask: {
+			Label: Air & Walls
+			Tooltip: TileLight weight on open air, parallax backgrounds, background walls, and fog (0.00 = pure RC GI)
+		}
+
+		BlockLightDecoEntMask: {
+			Label: Deco & Entities
+			Tooltip: TileLight weight on non-solid tiles (trees, furniture, platforms), liquids, and entities (0.00 = pure RC GI)
+		}
+
+		BlockLightSolidSurfMask: {
+			Label: Solid surface
+			Tooltip: TileLight weight on exterior solid tile faces near air; deep cores keep full TileLight (0.00 = GI surfaces + TL interiors)
+		}
+
+		SubTileEmitters: {
+			Label: Sub-tile emitters
+			Tooltip: Extracts pixel-exact glowing regions from partially lit tiles (mushroom grass, glowing moss, hellstone, torches) instead of whole-tile light blobs
+		}
+
+		ConeEmit: {
+			Label: Cone-matched RC
+			Tooltip: Uses cone-matched filtering for air light sources, reducing starburst spokes and ringing around torches, projectiles, and small emitters
+		}
+
+		Classic4xCascades: {
+			Label: Full-diagonal RC reach
+			Tooltip: Removes the 112-tile reach cap to cover the full screen diagonal (useful for ultrawide or low zoom). Off concentrates GI sampling within 112 tiles
+		}
+
+		SubpixelEmitFilter: {
+			Label: Sub-pixel RC filter
+			Tooltip: Smooths small moving or swaying light sources to eliminate brightness pulsing and flickering across GI grid cells
+		}
+
+		WaterCaustics: {
+			Label: Water scattering & caustics
+			Tooltip: Refracted caustic ripples, underwater light shafts, and seabed projection for water and shimmer (no cost when off)
+		}
+
+		AdaptiveBilinear4x: {
+			Label: Adaptive Bilinear 4x
+			Tooltip: Speeds up Bilinear 4x merge by tracing 1 ray in uniform areas and running full 4-ray merging only on edges
+		}
+
+		AdaptiveConeStep: {
+			Label: Adaptive cone step
+			Tooltip: Scales Cone-matched RC air-emitter march step with angular cone width (clamped to occluder SDF) to cut oversampling on long beams like Last Prism
+		}
+
+		Barycentric3x: {
+			Label: Barycentric 3-ray
+			Tooltip: Replaces 4-corner bilinear reprojection with exact nearest-3 linear barycentric interpolation (drops the 1/16 farthest diagonal probe; cuts 25% of reprojection rays with ~50 dB physical fidelity and zero heuristics)
+		}
+
+		SdfTubeClearance: {
+			Label: SDF ray-tube clearance
+			Tooltip: In Adaptive Pass 1, accepts 1-ray merge whenever the full 3/4-ray reprojection pyramid stays clear of solid walls in the SDF (zero heuristic thresholds, eliminates open-air Pass-2 spikes without wall leaking)
+		}
+
+		RefRaymarch: {
+			Label: "[Dev] Non-RC raymarch"
+			Tooltip: Replaces Radiance Cascades with brute-force stratified ray marching (64..1024 spp) for live ground-truth visual comparison. Very heavy GPU load; never saved to config
+		}
+
+		CascadeAmortMode: {
+			Label: Multi-frame cascades
+			Tooltip: Splits far cascades into K contiguous buckets refreshed round-robin while K-frame refresh travel stays inside the remaining off-screen margin: Off / Near Full-Rate (keeps c0 every frame) / Adaptive Full (also amortizes c0 and temporal resolve when strictly stationary)
+		}
+
+		CascadeAmortMargin: {
+			Label: Amort margin budget
+			Tooltip: Max fraction of usable leading-edge GI margin (LightMargin - drift - guard) allowed per K-frame refresh cycle; exceeding it falls back to full cascades
+		}
+
+		CascadeAmortPeriod: {
+			Label: Far refresh period
+			Tooltip: Far-cascade refresh period. Auto targets ~30 Hz far refresh: 2 frames at 60fps, 3 at 90fps, 4 at 120+fps. 2/3/4 Frames force that period
+		}
+
+		AmortAuxPasses: {
+			Label: Amortize aux passes
+			Tooltip: Reuses JFA/SDF, scatter mips + bloom, BlockLight and fog volume on the same K-frame phase clock once their inputs are unchanged: Off / Balanced (60 Hz aux at 120fps) / Max (once per K frames)
+		}
+
+		MultiLightKnee: {
+			Label: Multi-light knee
+			Tooltip: Irradiance threshold (Td) where Multi-light soft cap starts compressing Cascade 0. Lower = activates on dimmer rooms too (1.15 = default)
+		}
+
+		MultiLightShoulder: {
+			Label: Multi-light shoulder
+			Tooltip: Excess headroom above the knee before soft saturation; asymptotic ceiling is Knee + Shoulder (1.05 = default -> 2.20 Td ceiling)
+		}
+	}
+
+	Materials: {
+		BannerTitle: Material Editor & World Inspector
+		BackButton: < Back
+		BackTip: Return to lighting settings tabs
+		AirValue: Air
+		PrevTip: Previous material (Click or scroll mouse wheel)
+		NextTip: Next material (Click or scroll mouse wheel)
+		GridExpandTip: Click to expand/collapse Material Grid ({0} materials)
+		GridOpenHint: Grid ▼
+		GridCloseHint: Close ^
+		GridCardTip: "#{0:D2} {1} | Abs {2:0.00} Tint {3:0.00} Emit {4:0.00} [L-Click: Select | R-Click: Pin]"
+		GridCardWallTip: "#{0:D2} {1} | Sky {2:0.00} Emit {3:0.00} [L-Click: Select | R-Click: Pin]"
+		PropAbsorption: Absorption σ
+		PropAbsorptionTip: Optical depth in 1/tile: 0 = air, 0.13 = water, 0.25 = platform, 1.15 = solid
+		PropRoughness: Rim Damping (Rough)
+		PropRoughnessTip: Edge rim-light damping on solid tiles (0.0 = crisp glossy edge, 1.0 = matte diffuse)
+		PropEmitScale: Emission Scale
+		PropEmitScaleTip: Self-emission & GI light intensity multiplier for this material (0 = off, 1.0 = vanilla, 3.0 = boost)
+		PropSkyOpenness: Sky Transmission
+		PropSkyOpennessTip: Skylight transmission through background wall (0.0 = opaque sealed wall, 0.88 = glass window, 1.0 = open sky)
+		PropAcrylicTint: Acrylic Tint Filter
+		PropAcrylicTintTip: How strongly light passing through tiles takes on their texture tint (0.0 = clear white, 1.0 = saturated filter)
+		FlagWall: Wall: {0}
+		FlagWallTip: Wall Flag: background wall plane (never occludes foreground rays)
+		BtnSave: Save JSON
+		BtnReload: Reload
+		BtnResetMat: Reset Mat
+		BtnResetAll: Reset All
+		BtnNewMat: +
+		BtnNewMatTip: Create a new Custom material slot (#44..#255) cloned from the current material
+		BtnDelMat: x
+		BtnDelMatTip: Delete this custom material slot and restore any bound tiles/walls
+		BtnDelBuiltInTip: Built-in materials (#00..#43) cannot be deleted
+		GridNewCardLabel: + New
+		GridNewCardTip: Create new Custom material slot cloned from #{0:D2} {1}
+		StatusCreatedCustom: Created #{0:D2} {1} (cloned from {2})
+		StatusCustomFull: All 212 custom material slots (#44..#255) are in use
+		StatusDeletedCustom: Deleted #{0:D2} (restored {1} overrides)
+		StatusSaved: Saved to materials.json
+		StatusReloaded: Reloaded from materials.json
+		StatusResetMat: Reset {0} to default
+		StatusResetAll: Reset all materials to defaults
+		InspectorTitle: World Inspector & Overrides
+		InspectorEmpty: Click [Pick Tile] then click any tile, wall, or liquid in the world.
+		InspectorEmptySub: Inspects its ID, shows active mapping, and lets you reassign modded or vanilla tiles.
+		BtnPick: Pick Tile
+		BtnPickActive: Picking... (RMB cancel)
+		BtnPickTip: Eyedropper: click any tile, wall, or liquid in the world to inspect & select its material
+		TileNone: Tile: (None)
+		WallNone: Wall: (None)
+		LiquidNone: Liquid: None
+		LiqWater: Water
+		LiqLava: Lava
+		LiqHoney: Honey
+		LiqShimmer: Shimmer
+		BtnJump: Select
+		BtnJumpTip: Select #{0:D2} {1} in the Material Editor above
+		BtnBind: Set #{0:D2}
+		BtnBindTileTip: Override this Tile to currently selected material #{0:D2} {1}
+		BtnBindWallTip: Override this Wall to currently selected material #{0:D2} {1}
+		BtnUnbind: Reset
+		BtnUnbindTileTip: Clear custom Tile override and restore automatic classification
+		BtnUnbindWallTip: Clear custom Wall override and restore automatic classification
+		StatusPicked: Picked cell ({0}, {1}) -> #{2:D2} {3}
+		StatusBoundTile: Mapped Tile #{0} -> #{1:D2} {2}
+		StatusBoundWall: Mapped Wall #{0} -> #{1:D2} {2}
+		StatusUnboundTile: Restored Tile #{0} default mapping
+		StatusUnboundWall: Restored Wall #{0} default mapping
+		OverrideBadge: OVR
+		OverrideCountFmt: Overrides: {0}
+		CursorPickHint: LMB: Pick | RMB/ESC: Cancel
+	}
+
+	Telemetry: {
+		Title: Performance Telemetry (Live / Percentiles)
+		ResetButton: Reset
+		ResetTooltip: Reset rolling frame-time / percentile window and diagnostic ring
+		FramePacing: FPS {0:F1} | 10%L {1:F1} | 1%L {2:F1}   FT p50:{3:F1} p90:{4:F1} p99:{5:F1}ms
+		Collecting: Collecting frame-time samples...
+		CpuPipeline: CPU Pipeline (Main Thread)
+		GpuPipeline: GPU Pipeline (D3D11)
+		CpuDrawP: Draw: {0:F2}ms (p90 {1:F1} / p99 {2:F1})
+		CpuUpdateP: Update: {0:F2}ms (p90 {1:F1} / p99 {2:F1})
+		FrameRtP: RT /frame: {0:F2}ms (p90 {1:F1} / p99 {2:F1})
+		GpuTotalP: Total: {0:F2}ms (p90 {1:F1} / p99 {2:F1})
+		RcCascadesP: RC Cascades: {0:F2}ms (p99 {1:F1})
+		GbufApply: GBuf: {0:F2}ms | Apply: {1:F2}ms
+		RtSub: T:{0:F1} W:{1:F1} T2:{2:F1} Lq:{3:F1} Bg:{4:F1}
+		Lights: Lights: {0:F2}ms ({1} dyn + {2} static, {3} total)
+		FrameSplit: "  van {0:F2} | ours {1:F2} (cap {2:F2}+up {3:F2}, {4:F0}%)"
+		JfaSdf: JFA + SDF: {0:F2}ms
+		BlockLightSSS: TileLight: {0:F2}ms | SSS: {1:F2}ms
+		GbufMerge: GBuffer Merge: {0:F2}ms
+		RelightGpu: Relight Composite: {0:F2}ms
+		StatusFooter: Mode: {0} ({1}/s, skip {2}/s) | Margin: {3}t | {4} | stut {5:F1}%
+	}
+
+	Bench: {
+		OpenButton: Bench
+		OpenTooltip: Open deterministic fixed-path recorder & A/B benchmark window
+		Title: Path Benchmark (Deterministic Replay)
+		PillRec: "{0} REC {1}  {2:F1}s ({3}t)"
+		PillWarmup: Warmup [{0}/{1} {2}] {3:F1}s
+		PillPlay: ▶ [{0}/{1} {2}] {3}% ({4:F1}/{5:F1}s)
+		BtnSave: Save
+		BtnStop: Stop
+		BtnDel: Del
+		BtnRec: ● Record
+		BtnPlay: ▶ Play
+		BtnAb: ⇄ A/B Test
+		SlotPrevTip: Previous path slot
+		SlotNextTip: Next path slot
+		DeleteTip: Delete recorded CSV in this slot
+		EmptySlotTip: Slot is empty
+		RecTip: Start recording player + camera path at 60 Hz into this slot
+		PlayTip: Replay path deterministically under current Composite mode and export diag_*.txt
+		AbTip: Auto-run Vanilla then Incremental on this exact path and compare FPS/percentiles
+		RecordFirstTip: Record a path in this slot first
+		LockEnvTip: Freeze time of day, weather, and zoom to the recorded values during replay
+		HideUiTip: Hide F6 panel & Mini HUD during replay so UI draw cost does not skew results
+		SlotInfoMismatch: "{0} · {1:F1}s ({2}t) [!{3}]"
+		SlotInfo: "{0} · {1:F1}s ({2}t)"
+		SlotEmpty: "{0} · (Empty)"
+		OptLockEnv: Lock Time/Weather: {0}
+		OptHideUi: Hide UI in Play: {0}
+		FooterDefault: Mode: {0} | Paths saved in radiance_rts/paths
+		AbResultTitle: A/B Compare ({0})  Vanilla vs Incremental
+		SingleResultTitle: Last Run: {0} [{1}] ({2} frames)
+		SavedIn: Exported: {0}
+		GuideTitle: Quick Guide
+		Guide1: 1. Click [Record], fly/run your test route, then click [Save].
+		Guide2: 2. Click [Play] for current mode, or [A/B Test] for Vanilla vs Inc.
+		Guide3: 3. Includes 1s warmup + auto-reset + full diag_*.txt export.
+		Guide4: Tip: Offline script tools/bench_path.ps1 replays any saved slot.
+	}
+}

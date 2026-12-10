@@ -1,0 +1,184 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Import tModLoader mod properties -->
+	<Import Project="..\tModLoader.targets" />
+
+	<!-- General -->
+	<PropertyGroup>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<Nullable>disable</Nullable>
+		<!-- Dev/test/probe harnesses (AutoTest, LightStressTest, ShowcaseTour, LightingEngineProbe).
+		     Off by default so release/in-game builds ship without test hooks; enable via
+		     -p:IncludeDevTools=true or env var IncludeDevTools=true. -->
+		<IncludeDevTools Condition="'$(IncludeDevTools)' == ''">false</IncludeDevTools>
+		<DefineConstants Condition="'$(IncludeDevTools)' == 'true'">$(DefineConstants);RC_DEV_TOOLS</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup Condition="'$(IncludeDevTools)' != 'true'">
+		<Compile Remove="AutoTest.cs;LightStressTest.cs;ShowcaseTour.cs;LightingEngineProbe.cs" />
+	</ItemGroup>
+
+	<!-- tools/ holds offline harnesses (e.g. tools/skytest, a standalone console project that
+	     tests the sky spline maths without the game). They must never be compiled into the mod. -->
+	<ItemGroup>
+		<Compile Remove="tools\**\*.cs" />
+		<None Remove="tools\**" />
+	</ItemGroup>
+
+	<!-- Vortice D3D11 references: single-assembly mod (all GPU code merged directly into RadianceCascadesTML) -->
+	<ItemGroup>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\SharpGen.Runtime.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\SharpGen.Runtime.COM.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\Vortice.Mathematics.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\Vortice.DirectX.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\Vortice.DXGI.dll">
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="$(MSBuildProjectDirectory)\lib\Vortice.Direct3D11.dll">
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+	<!-- MonoMod.RuntimeDetour: tML ships it (no Harmony), needed because tML's generated
+	     On_ hooks skip types deriving from generic bases (FilterManager : EffectManager<T>). -->
+	<ItemGroup>
+		<Reference Include="MonoMod.RuntimeDetour">
+			<HintPath>$(tMLLibraryPath)\monomod.runtimedetour\25.3.2\lib\net8.0\MonoMod.RuntimeDetour.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+		<Reference Include="MonoMod.Utils">
+			<HintPath>$(tMLLibraryPath)\monomod.utils\25.0.10\lib\net8.0\MonoMod.Utils.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+
+	<!-- lib/ holds the restored D3D11 bindings (tools/fetch-libs.ps1) and is not tracked in
+	     git. Fail with a usable message instead of a wall of MSB3245 "could not resolve
+	     reference" errors when someone builds a fresh clone before restoring them. -->
+	<Target Name="RequireLibs" BeforeTargets="BeforeBuild">
+		<Error Condition="!Exists('$(MSBuildProjectDirectory)\lib\Vortice.Direct3D11.dll')"
+		       Text="lib\ is empty - run: pwsh -File tools\fetch-libs.ps1   (see README, section '构建')" />
+	</Target>
+
+	<!-- Compute shaders are compiled with fxc to DXBC / cs_5_0. The GPU backend is
+	     D3D11 only (the mod renders on FNA's own device), so there is no DXIL path
+	     any more: dxc cannot emit DXBC and D3D11 cannot consume DXIL SM6 here.
+	     fxc path overridable via -p:FxcExe=... -->
+	<PropertyGroup>
+		<!-- fxc is a hard build requirement. Setting AllowPrebuiltShaders=true is the one
+		     explicit opt-out: it accepts the CSOs already in Shaders/compiled/ and downgrades
+		     the missing-compiler diagnostic to a warning instead of a build failure. -->
+		<AllowPrebuiltShaders Condition="'$(AllowPrebuiltShaders)' == ''">false</AllowPrebuiltShaders>
+		<FxcExe Condition="'$(FxcExe)' == '' and Exists('C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe')">C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe</FxcExe>
+		<FxcExe Condition="'$(FxcExe)' == '' and Exists('C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\fxc.exe')">C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\fxc.exe</FxcExe>
+		<FxcExe Condition="'$(FxcExe)' == '' and Exists('C:\Program Files (x86)\Windows Kits\10\bin\10.0.22000.0\x64\fxc.exe')">C:\Program Files (x86)\Windows Kits\10\bin\10.0.22000.0\x64\fxc.exe</FxcExe>
+		<FxcExe Condition="'$(FxcExe)' == '' and Exists('C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64\fxc.exe')">C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64\fxc.exe</FxcExe>
+		<FxcExe Condition="'$(FxcExe)' == ''">C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64\fxc.exe</FxcExe>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- *names* are what Mod.GetFileStream("Shaders/compiled/<name>.cso") asks for -->
+		<HlslCs5 Include="Shaders\*.hlsl" Exclude="Shaders\Common.hlsli;Shaders\GbufferContract.hlsli;Shaders\Units.hlsli;Shaders\TileQuad.hlsl;Shaders\FullscreenTri.hlsl;Shaders\RcCascade.hlsl;Shaders\Relight.hlsl;Shaders\FogComposite.hlsl" />
+	</ItemGroup>
+	<Target Name="CompileHlslGraphics"
+	        BeforeTargets="BeforeBuild"
+	        Inputs="Shaders\TileQuad.hlsl;Shaders\FullscreenTri.hlsl;Shaders\GbufferContract.hlsli"
+	        Outputs="Shaders\compiled\TileQuad_vs.cso;Shaders\compiled\TileQuad_ps.cso;Shaders\compiled\FullscreenTri_vs.cso"
+	        Condition="Exists('$(FxcExe)')">
+		<MakeDir Directories="Shaders\compiled" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T vs_5_0 /E VSMain /O3 /Fo &quot;Shaders\compiled\TileQuad_vs.cso&quot; &quot;Shaders\TileQuad.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T ps_5_0 /E PSMain /O3 /Fo &quot;Shaders\compiled\TileQuad_ps.cso&quot; &quot;Shaders\TileQuad.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T vs_5_0 /E VSMain /O3 /Fo &quot;Shaders\compiled\FullscreenTri_vs.cso&quot; &quot;Shaders\FullscreenTri.hlsl&quot;" IgnoreExitCode="false" />
+	</Target>
+
+	<Target Name="CompileHlslCs5"
+	        BeforeTargets="BeforeBuild"
+	        Inputs="@(HlslCs5);Shaders\Common.hlsli;Shaders\GbufferContract.hlsli;Shaders\Units.hlsli"
+	        Outputs="@(HlslCs5 -> 'Shaders\compiled\%(Filename).cso')"
+	        Condition="Exists('$(FxcExe)')">
+		<MakeDir Directories="Shaders\compiled" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /Fo &quot;Shaders\compiled\%(HlslCs5.Filename).cso&quot; &quot;%(HlslCs5.FullPath)&quot;"
+		      IgnoreExitCode="false" />
+	</Target>
+
+	<!-- Specialized RcCascade PSO variants (both ConeEmit=1 and Legacy ConeEmit=0):
+	     avoids 5x inlining of RadianceIntervalEx in a single uber-shader, and splits
+	     Option A2 Adaptive Bilinear 4x into lean Pass 1 (append) + Pass 2 (indirect) PSOs.
+	     The ConeEmit=0 ("Leg*") set is NOT dead code: GiRenderer selects it at runtime when
+	     ConeEmit is on but MarchField is unavailable (ConeEmit would read MarchField=0 as
+	     "inside an occluder" and render the field black). Keep both sets compiled. -->
+	<Target Name="CompileHlslRcVariants"
+	        BeforeTargets="BeforeBuild"
+	        Inputs="Shaders\RcCascade.hlsl;Shaders\Common.hlsli;Shaders\GbufferContract.hlsli;Shaders\Units.hlsli"
+	        Outputs="Shaders\compiled\RcCascade_Top.cso;Shaders\compiled\RcCascade_TopPC.cso;Shaders\compiled\RcCascade_M0.cso;Shaders\compiled\RcCascade_M1.cso;Shaders\compiled\RcCascade_M1C0.cso;Shaders\compiled\RcCascade_M23.cso;Shaders\compiled\RcCascade_M4.cso;Shaders\compiled\RcCascade_M1P1.cso;Shaders\compiled\RcCascade_M1P1B3.cso;Shaders\compiled\RcCascade_M1P1P2.cso;Shaders\compiled\RcCascade_M1P1PC.cso;Shaders\compiled\RcCascade_M1P1PCN.cso;Shaders\compiled\RcCascade_M1P2.cso;Shaders\compiled\RcCascade_M1P2B3.cso;Shaders\compiled\RcCascade_M1P2B3N.cso;Shaders\compiled\RcCascade_LegTop.cso;Shaders\compiled\RcCascade_LegM0.cso;Shaders\compiled\RcCascade_LegM1.cso;Shaders\compiled\RcCascade_LegM23.cso;Shaders\compiled\RcCascade_LegM4.cso;Shaders\compiled\RcCascade_LegM1P1.cso;Shaders\compiled\RcCascade_LegM1P2.cso"
+	        Condition="Exists('$(FxcExe)')">
+		<MakeDir Directories="Shaders\compiled" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=0 /Fo &quot;Shaders\compiled\RcCascade_Top.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=0 /D RC_PROBE_COHERENT=1 /D RC_NO_TANG=1 /Fo &quot;Shaders\compiled\RcCascade_TopPC.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=1 /Fo &quot;Shaders\compiled\RcCascade_M0.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=2 /Fo &quot;Shaders\compiled\RcCascade_M1.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=2 /D RC_BARY3=1 /D RC_C0=1 /Fo &quot;Shaders\compiled\RcCascade_M1C0.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=3 /Fo &quot;Shaders\compiled\RcCascade_M23.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=4 /Fo &quot;Shaders\compiled\RcCascade_M4.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=5 /Fo &quot;Shaders\compiled\RcCascade_M1P1.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=5 /D RC_BARY3=1 /Fo &quot;Shaders\compiled\RcCascade_M1P1B3.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=5 /D RC_PROBE_COHERENT=2 /D RC_BARY3=1 /Fo &quot;Shaders\compiled\RcCascade_M1P1P2.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=5 /D RC_PROBE_COHERENT=1 /D RC_BARY3=1 /Fo &quot;Shaders\compiled\RcCascade_M1P1PC.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=5 /D RC_PROBE_COHERENT=1 /D RC_BARY3=1 /D RC_NO_TANG=1 /Fo &quot;Shaders\compiled\RcCascade_M1P1PCN.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=6 /Fo &quot;Shaders\compiled\RcCascade_M1P2.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=6 /D RC_BARY3=1 /Fo &quot;Shaders\compiled\RcCascade_M1P2B3.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=1 /D RC_VARIANT=6 /D RC_BARY3=1 /D RC_NO_TANG=1 /Fo &quot;Shaders\compiled\RcCascade_M1P2B3N.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=0 /Fo &quot;Shaders\compiled\RcCascade_LegTop.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=1 /Fo &quot;Shaders\compiled\RcCascade_LegM0.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=2 /Fo &quot;Shaders\compiled\RcCascade_LegM1.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=3 /Fo &quot;Shaders\compiled\RcCascade_LegM23.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=4 /Fo &quot;Shaders\compiled\RcCascade_LegM4.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=5 /Fo &quot;Shaders\compiled\RcCascade_LegM1P1.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RC_CONE_EMIT=0 /D RC_VARIANT=6 /Fo &quot;Shaders\compiled\RcCascade_LegM1P2.cso&quot; &quot;Shaders\RcCascade.hlsl&quot;" IgnoreExitCode="false" />
+	</Target>
+	<!-- Specialized Relight PSOs: Relight_Prod (SDR), Relight_ProdHdr (linear HDR -> FogComposite), and PS variants writing directly to screenTarget1 RTV. -->
+	<Target Name="CompileHlslRelightVariants"
+	        BeforeTargets="BeforeBuild"
+	        Inputs="Shaders\Relight.hlsl;Shaders\Common.hlsli;Shaders\GbufferContract.hlsli;Shaders\Units.hlsli"
+	        Outputs="Shaders\compiled\Relight.cso;Shaders\compiled\Relight_Prod.cso;Shaders\compiled\Relight_ProdHdr.cso;Shaders\compiled\Relight_ps.cso;Shaders\compiled\Relight_Prod_ps.cso"
+	        Condition="Exists('$(FxcExe)')">
+		<MakeDir Directories="Shaders\compiled" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RELIGHT_PROD=0 /D RELIGHT_HDR=-1 /Fo &quot;Shaders\compiled\Relight.cso&quot; &quot;Shaders\Relight.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RELIGHT_PROD=1 /D RELIGHT_HDR=0 /Fo &quot;Shaders\compiled\Relight_Prod.cso&quot; &quot;Shaders\Relight.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D RELIGHT_PROD=1 /D RELIGHT_HDR=1 /Fo &quot;Shaders\compiled\Relight_ProdHdr.cso&quot; &quot;Shaders\Relight.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T ps_5_0 /E PSMain /O3 /D RELIGHT_PS=1 /D RELIGHT_PROD=0 /D RELIGHT_HDR=-1 /Fo &quot;Shaders\compiled\Relight_ps.cso&quot; &quot;Shaders\Relight.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T ps_5_0 /E PSMain /O3 /D RELIGHT_PS=1 /D RELIGHT_PROD=1 /D RELIGHT_HDR=0 /Fo &quot;Shaders\compiled\Relight_Prod_ps.cso&quot; &quot;Shaders\Relight.hlsl&quot;" IgnoreExitCode="false" />
+	</Target>
+	<!-- Specialized FogComposite PSOs: separate GI-res pre-sample and full-screen HDR composite (CS + direct-RTV PS). -->
+	<Target Name="CompileHlslFogVariants"
+	        BeforeTargets="BeforeBuild"
+	        Inputs="Shaders\FogComposite.hlsl;Shaders\Common.hlsli;Shaders\GbufferContract.hlsli;Shaders\Units.hlsli"
+	        Outputs="Shaders\compiled\FogComposite.cso;Shaders\compiled\FogPreSample.cso;Shaders\compiled\FogCompositeHdr.cso;Shaders\compiled\FogComposite_ps.cso;Shaders\compiled\FogCompositeHdr_ps.cso"
+	        Condition="Exists('$(FxcExe)')">
+		<MakeDir Directories="Shaders\compiled" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D FOG_MODE=0 /Fo &quot;Shaders\compiled\FogComposite.cso&quot; &quot;Shaders\FogComposite.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D FOG_MODE=1 /Fo &quot;Shaders\compiled\FogPreSample.cso&quot; &quot;Shaders\FogComposite.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T cs_5_0 /E main /O3 /D FOG_MODE=2 /Fo &quot;Shaders\compiled\FogCompositeHdr.cso&quot; &quot;Shaders\FogComposite.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T ps_5_0 /E PSMain /O3 /D FOG_PS=1 /D FOG_MODE=0 /Fo &quot;Shaders\compiled\FogComposite_ps.cso&quot; &quot;Shaders\FogComposite.hlsl&quot;" IgnoreExitCode="false" />
+		<Exec Command="&quot;$(FxcExe)&quot; /nologo /T ps_5_0 /E PSMain /O3 /D FOG_PS=1 /D FOG_MODE=2 /Fo &quot;Shaders\compiled\FogCompositeHdr_ps.cso&quot; &quot;Shaders\FogComposite.hlsl&quot;" IgnoreExitCode="false" />
+	</Target>
+	<!-- fxc is a hard requirement: the CSOs ship next to the mod, so a silent no-op
+	     would ship stale/missing shaders. The ONLY way to opt into prebuilt CSOs is an
+	     explicit -p:AllowPrebuiltShaders=true; a plain build fails instead of warning. -->
+	<Target Name="RequireFxc" BeforeTargets="BeforeBuild"
+	        Condition="!Exists('$(FxcExe)') and '$(AllowPrebuiltShaders)' != 'true'">
+		<Error Text="fxc.exe not found at '$(FxcExe)' - it is a hard build requirement because Shaders/compiled/*.cso must be rebuilt. Install the Windows SDK, pass -p:FxcExe=&lt;path&gt;, or explicitly accept prebuilt shaders with -p:AllowPrebuiltShaders=true." />
+	</Target>
+	<Target Name="WarnStaleShaders" BeforeTargets="BeforeBuild"
+	        Condition="!Exists('$(FxcExe)') and '$(AllowPrebuiltShaders)' == 'true'">
+		<Warning Text="fxc.exe not found at '$(FxcExe)' - using prebuilt Shaders/compiled/*.cso because AllowPrebuiltShaders=true. Override with -p:FxcExe=path to rebuild them." />
+	</Target>
+
+</Project>

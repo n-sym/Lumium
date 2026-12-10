@@ -1,0 +1,2577 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RadianceCascadesTML — GPU RenderTarget Dataflow Architecture</title>
+<style>
+  :root {
+    --page-bg: #eef2f6;
+    --canvas-bg: #f8fafc;
+    --canvas-dot: #dce3ec;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-3: #e2e8f0;
+    --border: #d8e1ec;
+    --border-soft: #e7edf5;
+    --ink: #0f172a;
+    --ink-2: #475569;
+    --ink-3: #64748b;
+    --ink-4: #94a3b8;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --up-color: #0284c7;
+    --down-color: #ea580c;
+    --fb-color: #e11d48;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+    --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, ui-monospace, monospace;
+    --sans: "Inter", "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+
+  [data-theme="dark"] {
+    --page-bg: #070b14;
+    --canvas-bg: #0b1120;
+    --canvas-dot: #1e293b;
+    --surface: #111827;
+    --surface-2: #1e293b;
+    --surface-3: #273449;
+    --border: #283548;
+    --border-soft: #1e293b;
+    --ink: #f1f5f9;
+    --ink-2: #cbd5e1;
+    --ink-3: #94a3b8;
+    --ink-4: #64748b;
+    --accent: #818cf8;
+    --accent-soft: rgba(99, 102, 241, 0.16);
+    --up-color: #38bdf8;
+    --down-color: #fb923c;
+    --fb-color: #fb7185;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--page-bg);
+    color: var(--ink);
+    font: 13px/1.5 var(--sans);
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- Top Toolbar ---- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    flex: 0 0 auto;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-right: 4px;
+  }
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #4f46e5 0%, #0891b2 55%, #f59e0b 100%);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font: 700 11px/1 var(--mono);
+    letter-spacing: -0.04em;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3);
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .brand .sub {
+    font-size: 11px;
+    color: var(--ink-3);
+    font-weight: 500;
+    margin-left: 6px;
+  }
+
+  .seg {
+    display: flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font: 500 11.5px/1 var(--sans);
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on {
+    background: var(--surface);
+    color: var(--accent);
+    font-weight: 650;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-2);
+    font: 500 11.5px/1 var(--sans);
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    color: var(--ink);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .btn.active {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .search-wrap {
+    position: relative;
+  }
+  .search-wrap input {
+    width: 175px;
+    padding: 5.5px 10px 5.5px 26px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font: 11.5px var(--sans);
+    outline: none;
+    transition: all 0.15s ease;
+  }
+  .search-wrap input:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+  }
+  .search-wrap svg {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink-4);
+    pointer-events: none;
+  }
+
+  .spacer { flex: 1; }
+
+  /* ---- Main Workspace ---- */
+  #main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+  }
+
+  #stage {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    cursor: grab;
+    background-color: var(--canvas-bg);
+    background-image: radial-gradient(circle, var(--canvas-dot) 1.05px, transparent 1.05px);
+    background-size: 20px 20px;
+  }
+  #stage.dragging { cursor: grabbing; }
+  #stage > svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+  }
+
+  /* ---- Floating Zoom & Shortcut HUD ---- */
+  .hud-bottom {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 10;
+    pointer-events: none;
+  }
+  .hud-pill {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    opacity: 0.96;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 11px;
+    color: var(--ink-3);
+    box-shadow: var(--shadow-sm);
+  }
+  .hud-pill button {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font: 600 12px/1 var(--mono);
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .hud-pill button:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+  .hud-pill .zoom-val {
+    font: 600 11px/1 var(--mono);
+    color: var(--ink);
+    min-width: 38px;
+    text-align: center;
+  }
+  .hud-pill kbd {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 4px;
+    font: 500 10px var(--mono);
+    color: var(--ink-2);
+  }
+
+  /* ---- Inspector Drawer ---- */
+  #inspector {
+    width: 344px;
+    flex: 0 0 344px;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 16px 16px 28px;
+    transition: width 0.18s ease, flex-basis 0.18s ease, padding 0.18s ease, opacity 0.14s ease;
+  }
+  #inspector.collapsed {
+    width: 0;
+    flex-basis: 0;
+    padding: 0;
+    border-left: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+  #inspector::-webkit-scrollbar { width: 7px; }
+  #inspector::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .ins-eyebrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .ins-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 650 10px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 7px;
+    border-radius: 99px;
+  }
+  .ins-title {
+    font-size: 16.5px;
+    font-weight: 720;
+    letter-spacing: -0.015em;
+    margin: 0 0 3px;
+    color: var(--ink);
+  }
+  .ins-sub {
+    font: 500 11.5px/1.4 var(--mono);
+    color: var(--ink-3);
+    margin-bottom: 12px;
+    word-break: break-word;
+  }
+  .ins-note {
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--ink-2);
+    background: var(--surface-2);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 9px 11px;
+    margin: 0 0 14px;
+  }
+  .ins-sec {
+    margin-top: 15px;
+  }
+  .ins-sec h3 {
+    margin: 0 0 7px;
+    font: 700 10px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .kv-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+    font-size: 11.5px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kv-k { color: var(--ink-3); }
+  .kv-v {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink);
+    text-align: right;
+    font-weight: 600;
+  }
+
+  .port-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .port-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-soft);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    text-align: left;
+    width: 100%;
+    color: var(--ink);
+    font: inherit;
+  }
+  .port-item:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    transform: translateX(2px);
+  }
+  .port-reg {
+    font: 700 10px/1 var(--mono);
+    padding: 3px 5px;
+    border-radius: 4px;
+    min-width: 34px;
+    text-align: center;
+    flex: 0 0 auto;
+  }
+  .port-reg.srv { background: rgba(2, 132, 199, 0.14); color: var(--up-color); }
+  .port-reg.uav { background: rgba(234, 88, 12, 0.14); color: var(--down-color); }
+  .port-reg.fb  { background: rgba(225, 29, 72, 0.14); color: var(--fb-color); }
+  .port-body { min-width: 0; flex: 1; }
+  .port-name {
+    font-size: 11.5px;
+    font-weight: 620;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .port-meta {
+    font: 10px/1.3 var(--mono);
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pack-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .pack-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .pack-table td:first-child {
+    font: 700 10.5px var(--mono);
+    width: 38px;
+    color: var(--accent);
+  }
+  .pack-table td:last-child { color: var(--ink-2); }
+
+  /* ---- SVG Interactive States (Zero-Repaint Instant Highlight) ---- */
+  .node-g { cursor: pointer; }
+  .node-g.dim { opacity: 0.18; }
+  .node-g .focus-ring { opacity: 0; }
+  .node-g:hover .focus-ring { opacity: 0.7; }
+  .node-g.selected .focus-ring { opacity: 1; }
+
+  .wire { pointer-events: none; }
+  .wire.dim { opacity: 0.06 !important; }
+  .wire.hl-up {
+    opacity: 1 !important;
+    stroke-width: 2.7px !important;
+  }
+  .wire.hl-down {
+    opacity: 1 !important;
+    stroke-width: 2.7px !important;
+  }
+  .wire.hl-fb {
+    opacity: 1 !important;
+    stroke-width: 2.7px !important;
+    stroke-dasharray: 6 4;
+  }
+  .bus-rail.dim { opacity: 0.12 !important; }
+  .bus-rail.hl { opacity: 1 !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-mark">RC</div>
+    <h1>RadianceCascadesTML<span class="sub">GPU RT Dataflow Architecture</span></h1>
+  </div>
+
+  <div class="seg" id="modeSeg" title="Switch architectural emphasis">
+    <button class="on" data-mode="arch">Architecture</button>
+    <button data-mode="spine">Forward Spine</button>
+    <button data-mode="feedback">Feedback &amp; Cache</button>
+    <button data-mode="all">All SRV Wires</button>
+  </div>
+
+  <div class="search-wrap">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </svg>
+    <input id="searchInput" type="search" placeholder="Filter RT / Pass / HLSL...">
+  </div>
+
+  <div class="spacer"></div>
+
+  <button class="btn" id="btnTheme" title="Toggle Editorial Light / GPU Studio Dark">Theme: Light</button>
+  <button class="btn" id="btnFit" title="Fit diagram to viewport (0)">Fit</button>
+  <button class="btn" id="btnExportSvg" title="Download publication vector SVG">Export SVG</button>
+  <button class="btn" id="btnExportPng" title="Download high-res 2x PNG">Export PNG</button>
+  <button class="btn active" id="btnInspector" title="Toggle D3D11 SRV/UAV inspector">Inspector</button>
+</header>
+
+<div id="main">
+  <div id="stage">
+    <svg id="archSvg" viewBox="0 0 2260 1164" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="hud-bottom">
+      <div class="hud-pill">
+        <button id="zoomOut" title="Zoom out (-)">−</button>
+        <span class="zoom-val" id="zoomVal">100%</span>
+        <button id="zoomIn" title="Zoom in (+)">+</button>
+        <button id="zoomReset" title="Fit to screen (0)">⤢</button>
+      </div>
+      <div class="hud-pill">
+        <span>Hover / Click RT or Pass to trace lineage · Drag to pan · Scroll to zoom · <kbd>Esc</kbd> clear</span>
+      </div>
+    </div>
+  </div>
+
+  <aside id="inspector"></aside>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. VERIFIED PIPELINE SPECIFICATION (Derived from RadianceGpu/GiRenderer*.cs)
+  // =========================================================================
+  const CANVAS = { w: 2260, h: 1164 };
+
+  const PALETTES = {
+    light: {
+      canvasBg: '#f8fafc',
+      stageCard: '#ffffff',
+      headerBg: '#ffffff',
+      headerBorder: '#dbe4ef',
+      busBg: '#f1f5f9',
+      busBorder: '#cbd5e1',
+      ink: '#0f172a',
+      ink2: '#334155',
+      ink3: '#64748b',
+      ink4: '#94a3b8',
+      cardBg: '#ffffff',
+      passBg: '#ffffff',
+      insetBg: '#f8fafc',
+      wireNeutral: '#64748b',
+      domains: {
+        input:  { fill: '#f1f5f9', stroke: '#64748b', badgeBg: '#e2e8f0', badgeInk: '#334155', stageBg: '#f4f7fb', stageBd: '#d5dfeb', accent: '#475569' },
+        gbuf:   { fill: '#eef2ff', stroke: '#4f46e5', badgeBg: '#e0e7ff', badgeInk: '#3730a3', stageBg: '#f3f5ff', stageBd: '#c7d2fe', accent: '#4f46e5' },
+        sdf:    { fill: '#ecfeff', stroke: '#0891b2', badgeBg: '#cffafe', badgeInk: '#155e75', stageBg: '#f0fbfd', stageBd: '#a5f3fc', accent: '#0891b2' },
+        march:  { fill: '#f0fdfa', stroke: '#0d9488', badgeBg: '#ccfbf1', badgeInk: '#115e59', stageBg: '#f1fcf9', stageBd: '#99f6e4', accent: '#0d9488' },
+        rc:     { fill: '#fffbeb', stroke: '#d97706', badgeBg: '#fef3c7', badgeInk: '#92400e', stageBg: '#fffcf2', stageBd: '#fde68a', accent: '#d97706' },
+        post:   { fill: '#f5f3ff', stroke: '#7c3aed', badgeBg: '#ede9fe', badgeInk: '#5b21b6', stageBg: '#f8f6ff', stageBd: '#ddd6fe', accent: '#7c3aed' },
+        comp:   { fill: '#ecfdf5', stroke: '#059669', badgeBg: '#d1fae5', badgeInk: '#065f46', stageBg: '#f1fdf7', stageBd: '#a7f3d0', accent: '#059669' },
+        fb:     { fill: '#fff1f2', stroke: '#e11d48', badgeBg: '#ffe4e6', badgeInk: '#9f1239', accent: '#e11d48' },
+      }
+    },
+    dark: {
+      canvasBg: '#0b1120',
+      stageCard: '#111827',
+      headerBg: '#111827',
+      headerBorder: '#1e293b',
+      busBg: '#0f172a',
+      busBorder: '#1e293b',
+      ink: '#f1f5f9',
+      ink2: '#cbd5e1',
+      ink3: '#94a3b8',
+      ink4: '#64748b',
+      cardBg: '#131c2e',
+      passBg: '#162033',
+      insetBg: '#0f172a',
+      wireNeutral: '#94a3b8',
+      domains: {
+        input:  { fill: '#172033', stroke: '#64748b', badgeBg: '#1e293b', badgeInk: '#cbd5e1', stageBg: '#0e1526', stageBd: '#243146', accent: '#94a3b8' },
+        gbuf:   { fill: '#1b1f3b', stroke: '#818cf8', badgeBg: '#272c56', badgeInk: '#c7d2fe', stageBg: '#10142c', stageBd: '#2d3464', accent: '#818cf8' },
+        sdf:    { fill: '#102836', stroke: '#22d3ee', badgeBg: '#163c4f', badgeInk: '#a5f3fc', stageBg: '#0c1d29', stageBd: '#1b475d', accent: '#22d3ee' },
+        march:  { fill: '#0f2a2a', stroke: '#2dd4bf', badgeBg: '#153d3d', badgeInk: '#99f6e4', stageBg: '#0c1f20', stageBd: '#1b4a4a', accent: '#2dd4bf' },
+        rc:     { fill: '#2a2010', stroke: '#fbbf24', badgeBg: '#423012', badgeInk: '#fde68a', stageBg: '#1d170c', stageBd: '#533c17', accent: '#fbbf24' },
+        post:   { fill: '#21193a', stroke: '#a78bfa', badgeBg: '#322459', badgeInk: '#ddd6fe', stageBg: '#161129', stageBd: '#3d2c6b', accent: '#a78bfa' },
+        comp:   { fill: '#0f2922', stroke: '#34d399', badgeBg: '#143d32', badgeInk: '#a7f3d0', stageBg: '#0c1d19', stageBd: '#1c4d3f', accent: '#34d399' },
+        fb:     { fill: '#2d121d', stroke: '#fb7185', badgeBg: '#451a2a', badgeInk: '#fecdd3', accent: '#fb7185' },
+      }
+    }
+  };
+
+  // Macro stage swimlanes
+  const STAGES = [
+    { id: 's1', num: '01', title: 'Capture & Inputs',        res: 'CPU · Vanilla · Raster', x: 24,   y: 178, w: 274, h: 706, domain: 'input' },
+    { id: 's2', num: '02', title: 'G-Buffer Merge',          res: 'LayerW × LayerH',        x: 324,  y: 178, w: 234, h: 706, domain: 'gbuf'  },
+    { id: 's3', num: '03', title: 'JFA & SDF Extraction',    res: 'GiW × GiH',              x: 584,  y: 178, w: 254, h: 706, domain: 'sdf'   },
+    { id: 's4', num: '04', title: 'Emitter & March Field',   res: 'GiW×H · Gi/2',           x: 864,  y: 178, w: 254, h: 706, domain: 'march' },
+    { id: 's5', num: '05', title: 'Radiance Cascades + TAA', res: 'GiW × GiH',              x: 1144, y: 178, w: 298, h: 706, domain: 'rc'    },
+    { id: 's6', num: '06', title: 'Multi-Branch Light & Media', res: 'Gi/2..8 · Tiles · Gi', x: 1468, y: 178, w: 444, h: 706, domain: 'post'  },
+    { id: 's7', num: '07', title: 'Screen Composite',        res: 'ScreenW × ScreenH',      x: 1938, y: 178, w: 298, h: 706, domain: 'comp'  },
+  ];
+
+  // Sub-lanes inside Stage 06 (Multi-Head / FPN style parallel branches)
+  const SUBLANES = [
+    { id: 'bA', label: 'BRANCH A · SSS SCATTER & BLOOM',     x: 1480, y: 230, w: 420, h: 200, colorKey: 'post'  },
+    { id: 'bB', label: 'BRANCH B · TILE BLOCKLIGHT & LUT',   x: 1480, y: 444, w: 420, h: 208, colorKey: 'gbuf'  },
+    { id: 'bC', label: 'BRANCH C · VOLUMETRIC FOG & SHAFTS', x: 1480, y: 666, w: 420, h: 204, colorKey: 'march' },
+  ];
+
+  // Top & Bottom Broadcast Bus Highways
+  const BUSES = [
+    // Top Broadcast Bus (y = 74..168)
+    { id: 'bus_screen',   y: 94,   side: 'top',    x1: 161,  x2: 2096, labelX: 1080, label: 'ScreenIn + Weather (Zero-Copy SRV)', color: '#475569', source: 'in_screen'   },
+    { id: 'bus_g0',       y: 114,  side: 'top',    x1: 564,  x2: 2168, labelX: 1080, label: 'MergedG0 (RGBA8 · Geo / Mat / Layer / Emit)', color: '#2563eb', source: 'rt_g0'   },
+    { id: 'bus_albedo',   y: 134,  side: 'top',    x1: 572,  x2: 1554, labelX: 1080, label: 'MergedAlbedo (RGBA8 · Top-Surface)', color: '#4f46e5', source: 'rt_albedo'   },
+    { id: 'bus_dyn',      y: 154,  side: 'top',    x1: 308,  x2: 2034, labelX: 1080, label: 'DynamicLight RT (RGBA16F · Max-Blend)', color: '#d97706', source: 'rt_dynlight' },
+    // Bottom Broadcast & Feedback Bus (y = 896..1022)
+    { id: 'bus_sdf',      y: 918,  side: 'bottom', x1: 848,  x2: 2046, labelX: 900,  label: 'SDF (RGBA16F · Signed Distance + Packed Mat)', color: '#0891b2', source: 'rt_sdf' },
+    { id: 'bus_mat',      y: 938,  side: 'bottom', x1: 304,  x2: 2094, labelX: 880,  label: 'Material_Lut (256×3 RGBA32F) + StaticEmit ((tx+1)² RGBA16F)', color: '#0f766e', source: 'in_matlut' },
+    { id: 'bus_sky',      y: 958,  side: 'bottom', x1: 161,  x2: 1540, labelX: 890,  label: 'SkyPhaseLut (512×2) + SkyWinOcc (RG16F)', color: '#0284c7', source: 'in_skylut' },
+    { id: 'bus_bounce',   y: 984,  side: 'bottom', x1: 650,  x2: 1128, labelX: 745,  label: '↺ DIFFUSE ALBEDO BOUNCE: History[t-1] → JfaLdsTailSdf (t4)', color: '#e11d48', source: 'rt_hist', feedback: true },
+    { id: 'bus_entity',   y: 1006, side: 'bottom', x1: 314,  x2: 2158, labelX: 900,  label: 'Entity G-Buffer (Layer 5 · RGBA8)', color: '#3b82f6', source: 'rt_layerg' },
+  ];
+
+  // All Pipeline Nodes (Inputs, RTs, Compute/Raster Passes)
+  const NODES = [
+    // ---- STAGE 01: Capture & Inputs ----
+    {
+      id: 'in_screen', kind: 'input', stage: 's1', domain: 'input', x: 38, y: 226, w: 246, h: 46,
+      title: 'ScreenIn + Weather RTs', shape: 'ScreenW×H · RGBA8 · Zero-Copy',
+      file: 'HostContext.cs / LightingSystem.cs', spine: true,
+      note: 'Zero-copy D3D11 SRV wrapping FNA screenTarget1 (unlit world albedo) plus transparent rain/dust (weatherSrv) and behind-solid cloud weather (bgWeatherSrv).',
+      channels: [['RGB', 'Unlit screen albedo (vanilla light stripped)'], ['A', 'Surface coverage / weather alpha']]
+    },
+    {
+      id: 'in_layer_rt', kind: 'input', stage: 's1', domain: 'input', stack: 4, x: 38, y: 282, w: 246, h: 46,
+      title: 'Vanilla Layer RTs ×4', shape: 'LayerW×H · RGBA8 ×4 · Zero-Copy',
+      file: 'HostContext.cs · LayerAlbedoSrv(0..3)', spine: true,
+      note: 'Zero-copy SRVs wrapping FNA wallTarget, tile2Target, tileTarget, waterTarget. Supplies exact vanilla albedo and sprite alpha for double-checked merging.',
+      channels: [['RGB', 'Per-layer vanilla albedo'], ['A', 'Exact vanilla pixel coverage mask']]
+    },
+    {
+      id: 'in_verts', kind: 'input', stage: 's1', domain: 'input', x: 38, y: 340, w: 246, h: 38,
+      title: 'Tile Vertex Stream', shape: '8 float/vtx · Per-Texture Run',
+      file: 'TileVertexCapture.cs / DrawCaptureSystem.cs', spine: true,
+      note: 'Captured directly during TileBatch / SpriteBatch flush with origin, scale, rotation, flip, MatId, shape, and sub-pixel emit mask already resolved.'
+    },
+    {
+      id: 'p_raster', kind: 'pass', stage: 's1', domain: 'gbuf', x: 38, y: 388, w: 246, h: 48,
+      title: 'G-Buffer Raster', shader: 'TileQuad.hlsl (VS + PS)', badge: 'RASTER',
+      file: 'RadianceGpu/LayerGbuffer.cs', spine: true,
+      note: 'Rasterizes each intercepted vanilla layer vertex stream into its matching companion RGBA8 G-buffer on the exact same frame & anchor.'
+    },
+    {
+      id: 'rt_layerg', kind: 'rt', stage: 's1', domain: 'gbuf', stack: 6, x: 38, y: 446, w: 246, h: 52,
+      title: 'Layer G-Buffer ×6', shape: 'LayerW×H · RGBA8 ×6',
+      file: 'RadianceGpu/LayerGbuffer.cs', spine: true,
+      note: 'Six per-layer companion targets: Wall (0), Tile2 (1), Tile (2), Water (3), Dynamic (4), Entity (5). Eliminates 15 Hz vanilla layer tearing.',
+      channels: [['R', 'Sprite texture alpha coverage'], ['G', 'Semantic MatId (0..255)'], ['B', '(shape & 0x0F) | ((layer+1) << 4)'], ['A', 'Intrinsic emission strength (0..1)']]
+    },
+    {
+      id: 'in_addlight', kind: 'input', stage: 's1', domain: 'rc', x: 38, y: 512, w: 246, h: 38,
+      title: 'AddLight RingBuffer', shape: '≤ 16,384 lights/f · 5 Overloads',
+      file: 'DynamicLightCapture.cs',
+      note: 'Zero-GC ring buffer capturing all 5 Lighting.AddLight static overloads (projectiles, dust, equipment, NPCs, modded lights) + tile-aligned dyn grid.'
+    },
+    {
+      id: 'p_dynlight', kind: 'pass', stage: 's1', domain: 'rc', x: 38, y: 560, w: 246, h: 48,
+      title: 'DynLight Raster', shader: '6 vtx/light · BlendOp.Max', badge: 'MAX',
+      file: 'RadianceGpu/LayerGbuffer.cs',
+      note: 'Single draw call rasterizing all active point lights as radial quads with hardware BlendOperation.Max (naturally keeps brightest light, zero CPU accumulate).'
+    },
+    {
+      id: 'rt_dynlight', kind: 'rt', stage: 's1', domain: 'rc', x: 38, y: 618, w: 246, h: 48,
+      title: 'DynamicLight RT', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/LayerGbuffer.cs',
+      note: 'Deferred dynamic light irradiance field at GI resolution. Quantized stream signature drives dirty-skip invariance across stationary frames.',
+      channels: [['RGB', 'Max-blended HDR radial light'], ['A', 'Peak intensity / soft-cap weight']]
+    },
+    {
+      id: 'in_matlut', kind: 'input', stage: 's1', domain: 'input', x: 38, y: 682, w: 246, h: 46,
+      title: 'Material_Lut', shape: '256×3 · RGBA32F · CPU Upload',
+      file: 'PbrMaterialRegistry.cs / GiRenderer.cs',
+      note: 'Semantic PBR material table uploaded once (and on live editor edits). Shared across Merge, JFA/SDF, BlockLight, and Relight.',
+      channels: [['Row 0', '(albedo.rgb, roughness)'], ['Row 1', '(emitScale, skyOpenness, acrylicTint, absorption)'], ['Row 2', '(castsShadow, rimStyle, 0, 0)']]
+    },
+    {
+      id: 'in_staticemit', kind: 'input', stage: 's1', domain: 'input', x: 38, y: 738, w: 246, h: 46,
+      title: 'StaticEmitColor', shape: '(tx+1)×(ty+1) · RGBA16F',
+      file: 'DynamicLightCapture.cs / GiRenderer.cs',
+      note: 'World-aligned static tile emitter color grid (~170 KB), rebuilt on Tile2 / Water cadence so frozen invStrength matches live g0.a.',
+      channels: [['RGB', 'Static tile emitter color'], ['A', 'invStrength normalizer']]
+    },
+    {
+      id: 'in_skylut', kind: 'input', stage: 's1', domain: 'sdf', x: 38, y: 794, w: 246, h: 46,
+      title: 'SkyPhaseLut', shape: '512×2 · RGBA16F · Wrap-U',
+      file: 'GiRenderer.Frame.cs · UpdateSkyPhaseLut',
+      note: 'Azimuthally pre-baked 2D Rayleigh + Henyey-Greenstein Mie sky radiance LUT; skipped when quantized solar/atmosphere key is unchanged.',
+      channels: [['Row 0', 'Ambient sky dome phase radiance'], ['Row 1', 'Direct directional sunlight phase']]
+    },
+
+    // ---- STAGE 02: G-Buffer Alignment & Merge ----
+    {
+      id: 'p_merge', kind: 'pass', stage: 's2', domain: 'gbuf', x: 338, y: 246, w: 206, h: 88,
+      title: 'BuildGiGbuffer', shader: 'BuildGiGbuffer.hlsl · t0..t10 → u0..u3', badge: 'CS',
+      sub2: 'Painter: Wall→Tile2→Dyn→Tile→Water',
+      taps: [{ c: '#475569', t: 'ScreenIn' }, { c: '#0f766e', t: 'MatLut' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · RecordMergeGbuffers', spine: true,
+      note: 'Re-aligns 5 asynchronously captured vanilla layers onto the current frame origin via per-layer Geo/Albedo offsets. Writes Merged + Static cache simultaneously.'
+    },
+    {
+      id: 'rt_g0', kind: 'rt', stage: 's2', domain: 'gbuf', x: 338, y: 366, w: 206, h: 64,
+      title: 'MergedG0', shape: 'LayerW×H · RGBA8',
+      sub2: 'Single Source of Geo/Mat Truth',
+      file: 'RadianceGpu/LayerGbuffer.cs', spine: true,
+      note: 'Current-frame aligned deferred G-buffer. Broadcast over Top Bus T2 to JFA, SDF Tail, BlockLight, Relight, and FogComposite.',
+      channels: [['R', 'Coverage'], ['G', 'Semantic MatId / 255'], ['B', '(shape | layer<<4) / 255'], ['A', 'Intrinsic Emission']]
+    },
+    {
+      id: 'rt_albedo', kind: 'rt', stage: 's2', domain: 'gbuf', x: 338, y: 452, w: 206, h: 56,
+      title: 'MergedAlbedo', shape: 'LayerW×H · RGBA8',
+      file: 'RadianceGpu/LayerGbuffer.cs', spine: true,
+      note: 'Top-most aligned surface albedo across all merged layers. Broadcast over Top Bus T3 to JFA/SDF, ScatterMip, and BlockLightSeed.',
+      channels: [['RGB', 'Top-surface aligned albedo'], ['A', 'Coverage']]
+    },
+    {
+      id: 'rt_static', kind: 'rt', stage: 's2', domain: 'gbuf', stack: 2, x: 338, y: 534, w: 206, h: 56,
+      title: 'StaticG0 / Albedo', shape: 'LayerW×H · RGBA8 ×2',
+      file: 'RadianceGpu/LayerGbuffer.cs', feedback: true,
+      note: 'Cached static-only merge (Wall→Tile2→Tile→Water). Retained across frames whenever camera & static layers are unchanged.'
+    },
+    {
+      id: 'p_dynoverlay', kind: 'pass', stage: 's2', domain: 'gbuf', dashed: true, x: 338, y: 616, w: 206, h: 74,
+      title: 'MergeDynOverlay', shader: 'MergeDynOverlay.hlsl · t0..t4 → u0..u1', badge: 'FAST',
+      sub2: 'Dirty Union DynMask Tiles Only',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1437', feedback: true,
+      note: 'Incremental fast path: when static layers & offsets are clean, dispatches ONLY over the union bounding box of dirty Dynamic tiles (or skips completely if empty).'
+    },
+
+    // ---- STAGE 03: Occluder JFA & SDF ----
+    {
+      id: 'p_jfa', kind: 'pass', stage: 's3', domain: 'sdf', loop: '↺ ×N', x: 598, y: 242, w: 226, h: 76,
+      title: 'JfaSeed → JfaStep', shader: 'JfaSeed + JfaStep · t0..t4 · step≥4', badge: 'CS',
+      sub2: 'Dirty-Skip Retained ≤ 240f',
+      taps: [{ c: '#d97706', t: 'Dyn' }, { c: '#0f766e', t: 'Mat+St' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L699-715', spine: true,
+      note: 'Seeds nearest-occluder coordinates (pure occluder in ConeEmit mode) and runs coarse Jump Flooding steps (step ≥ 4) via ping-pong.'
+    },
+    {
+      id: 'rt_jfa', kind: 'rt', stage: 's3', domain: 'sdf', stack: 2, x: 598, y: 338, w: 226, h: 52,
+      title: 'JFA Ping-Pong ×2', shape: 'GiW×GiH · RG16U (12.4 fp)',
+      file: 'RadianceGpu/GiRenderer.cs · L510', spine: true,
+      note: '12.4 fixed-point sub-pixel seed coords in 4 B/texel: constant 1/16 GI-texel precision across [0, 4095.875] without FP16 >512 truncation.',
+      channels: [['R', 'Seed X (12.4 uint)'], ['G', 'Seed Y (12.4 uint)']]
+    },
+    {
+      id: 'p_jfatail', kind: 'pass', stage: 's3', domain: 'sdf', x: 598, y: 412, w: 226, h: 82,
+      title: 'JfaLdsTailSdf', shader: 'JfaLdsTailSdf.hlsl · t0..t6 → u0..u3', badge: '4-UAV',
+      sub2: 'LDS Tail (step 2,1) + Diffuse Bounce',
+      taps: [{ c: '#e11d48', t: 'Hist[t-1]' }, { c: '#d97706', t: 'Dyn' }, { c: '#0f766e', t: 'Mat+St' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L736-738', spine: true,
+      note: 'Finishes final JFA steps in groupshared LDS and writes 4 GI-res targets in one pass. Reads previous frame Temporal History (t4) to inject diffuse albedo bounce!'
+    },
+    {
+      id: 'rt_sdf', kind: 'rt', stage: 's3', domain: 'sdf', x: 598, y: 518, w: 226, h: 56,
+      title: 'SDF', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L496', spine: true,
+      note: 'Signed distance field + packed material absorption / legacy emitter data. Broadcast over Bottom Bus B1 to MarchField, RC, Temporal, Scatter, Fog, and Relight.',
+      channels: [['R', 'Signed distance (air > 0, solid ≤ 0)'], ['GBA', 'Packed solid extinction / legacy emit']]
+    },
+    {
+      id: 'rt_skywin', kind: 'rt', stage: 's3', domain: 'sdf', x: 598, y: 588, w: 226, h: 52,
+      title: 'SkyWinOcc', shape: 'GiW×GiH · RG16F',
+      file: 'RadianceGpu/GiRenderer.cs · L497',
+      note: 'Encodes sky visibility openness and subterranean window occlusion depth for sky/sun escape in RC and volumetric shafts.',
+      channels: [['R', 'Sky openness / escape factor'], ['G', 'Occluder depth']]
+    },
+    {
+      id: 'rt_emitraw', kind: 'rt', stage: 's3', domain: 'sdf', x: 598, y: 652, w: 226, h: 52,
+      title: 'EmitRaw', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L499', spine: true,
+      note: 'Area-integrated raw tile air emission flux + solid occluder mask (.a) prior to visibility-masked sub-pixel bandlimiting.',
+      channels: [['RGB', 'Area-integrated tile air flux'], ['A', 'Solid occluder mask (0/1)']]
+    },
+    {
+      id: 'rt_wallemit', kind: 'rt', stage: 's3', domain: 'rc', x: 598, y: 718, w: 226, h: 52,
+      title: 'WallEmit', shape: 'GiW×GiH · R11G11B10F',
+      file: 'RadianceGpu/GiRenderer.cs · L498',
+      note: 'Dedicated behind-wall emitter radiance channel sampled separately by RcCascade on SRV slot t8.'
+    },
+
+    // ---- STAGE 04: Emitter Prefilter & March Field ----
+    {
+      id: 'p_emitpre', kind: 'pass', stage: 's4', domain: 'march', x: 878, y: 242, w: 226, h: 74,
+      title: 'EmitPrefilter', shader: 'EmitPrefilter.hlsl · t0..t1 → u0', badge: 'LDS',
+      sub2: '5×5 Vis-Masked Gaussian (Zero Leak)',
+      taps: [{ c: '#d97706', t: 'Dyn' }],
+      file: 'Shaders/EmitPrefilter.hlsl', spine: true,
+      note: '16×16 LDS line-of-sight masked Gaussian prefilter preserving 100% 2D flux with zero leakage across 1-GI-texel thin walls, merged with DynamicLight.'
+    },
+    {
+      id: 'rt_emitmip0', kind: 'rt', stage: 's4', domain: 'march', x: 878, y: 334, w: 226, h: 54,
+      title: 'EmitMip0', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L500', spine: true,
+      note: 'Bandlimited air emission density + peak luminance (.a). Consumed by EmitDistSeed, MarchFieldBuild (t2), and RcCascade (t4).',
+      channels: [['RGB', 'Bandlimited air emission density'], ['A', 'Local max peak luminance']]
+    },
+    {
+      id: 'p_emitdist', kind: 'pass', stage: 's4', domain: 'march', loop: '↺ ×N', x: 878, y: 412, w: 226, h: 70,
+      title: 'EmitDist JFA (Half-Res)', shader: 'EmitDistSeed → Step ↺ → Tail', badge: 'Gi/2',
+      sub2: 'EmitJFA0 ↔ EmitJFA1 (RG16U)',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L745-779', spine: true,
+      note: 'Option B2: Half-resolution Euclidean emitter Jump Flooding producing conservative distance to nearest active light emitter.'
+    },
+    {
+      id: 'rt_emitdist', kind: 'rt', stage: 's4', domain: 'march', stack: 2, x: 878, y: 504, w: 226, h: 52,
+      title: 'EmitDist (+JFA×2)', shape: 'GiW/2×GiH/2 · R16F',
+      file: 'RadianceGpu/GiRenderer.cs · L505', spine: true,
+      note: 'Half-resolution Euclidean nearest-emitter distance (R16_Float, R32_Float fallback).'
+    },
+    {
+      id: 'p_march', kind: 'pass', stage: 's4', domain: 'march', x: 878, y: 580, w: 226, h: 78,
+      title: 'MarchFieldBuild', shader: 'MarchFieldBuild.hlsl · t0..t3 → u0', badge: 'LDS',
+      sub2: '7×7 LDS Near-Emitter Fusion',
+      taps: [{ c: '#0891b2', t: 'SDF' }, { c: '#0284c7', t: 'SkyWin' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L780-791', spine: true,
+      note: 'Fuses SDF occluder distance, SkyWinOcc, EmitMip0, and half-res EmitDist with a 7×7 full-GI-res LDS near-emitter refinement into one 4-byte texel.'
+    },
+    {
+      id: 'rt_march', kind: 'rt', stage: 's4', domain: 'march', x: 878, y: 680, w: 226, h: 58,
+      title: 'MarchField', shape: 'GiW×GiH · RG16F (4 B/px)',
+      file: 'RadianceGpu/GiRenderer.cs · L506', spine: true,
+      note: 'Single-fetch dual distance field powering fast cone-marching steps in Radiance Cascades.',
+      channels: [['R (.x)', 'Occluder distance (occDist)'], ['G (.y)', 'Tight conservative emitter distance']]
+    },
+
+    // ---- STAGE 05: Radiance Cascades & Temporal ----
+    {
+      id: 'p_rc', kind: 'pass', stage: 's5', domain: 'rc', loop: '↺ Top→0', x: 1158, y: 234, w: 270, h: 164,
+      title: 'Radiance Cascades Core', shader: 'RcCascade_{Top,M0..M4} · t0..t8 → u0', badge: '14 PSOs',
+      sub2: 'ConeEmit / Legacy · MergeFix M0..M4',
+      inset: {
+        title: 'ADAPTIVE BILINEAR 4× (A2 STREAM COMPACTION)',
+        steps: ['M1P1 (1-ray)', 'RcHardBuf', 'BuildArgs', 'M1P2 (4-ray)']
+      },
+      taps: [{ c: '#0891b2', t: 'SDF' }, { c: '#0284c7', t: 'SkyWin+Lut' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L818-990 / L1705', spine: true,
+      note: 'Propagates angular radiance intervals from coarsest cascade Top down to 0. Mode 1 Adaptive Bilinear compacts hard pixels into RcHardBuf (16B/px) and runs 100%-occupied DispatchIndirect 4-ray fix.'
+    },
+    {
+      id: 'rt_cas', kind: 'rt', stage: 's5', domain: 'rc', stack: 2, x: 1158, y: 416, w: 270, h: 56,
+      title: 'Cascade Ping-Pong ×2', shape: 'GiW×GiH · R11G11B10F ×2',
+      file: 'RadianceGpu/GiRenderer.cs · L511', spine: true,
+      note: 'Ping-pong radiance interval targets (Cascade0 ↔ Cascade1). Level c writes one slot while level c-1 reads it as t1 (lastCascadeSrv).'
+    },
+    {
+      id: 'rt_buckets', kind: 'rt', stage: 's5', domain: 'rc', stack: 3, dashed: true, x: 1158, y: 488, w: 270, h: 54,
+      title: 'Amortized Buckets ×K', shape: 'GiW×GiH · R11G11B10F · K ≤ 4',
+      file: 'RadianceGpu/GiRenderer.cs · L541 / Frame.cs L926', feedback: true,
+      note: 'Optional K-frame far-cascade amortization sinks (CascadeBucket0..3). Refreshes 1 far bucket per frame and reprojects/stitches across camera travel.'
+    },
+    {
+      id: 'p_temporal', kind: 'pass', stage: 's5', domain: 'rc', x: 1158, y: 568, w: 270, h: 76,
+      title: 'TemporalResolve', shader: 'TemporalResolve.hlsl · t0..t2 → u0', badge: 'TAA',
+      sub2: 'Anchor Reprojection + YCoCg Clamp',
+      taps: [{ c: '#0891b2', t: 'SDF' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L996-1020', spine: true,
+      note: 'Reprojects previous frame History by anchor delta + rect shift with YCoCg variance clamping. Cold-starts on teleport/discontinuity; skips cleanly in stationary Mode 2.'
+    },
+    {
+      id: 'rt_hist', kind: 'rt', stage: 's5', domain: 'rc', stack: 2, hero: true, x: 1158, y: 670, w: 270, h: 72,
+      title: 'ResolvedGI / History ×2', shape: 'GiW×GiH · R11G11B10F ×2',
+      sub2: 'Primary GI Hub · Temporal0 ↔ Temporal1',
+      file: 'RadianceGpu/GiRenderer.cs · L512', spine: true, feedback: true,
+      note: 'Final temporally stabilized irradiance field. Drives all 3 post-GI branches + Relight (t3) AND feeds back next frame to TemporalResolve (t1) & JfaLdsTailSdf (t4 Diffuse Bounce!).'
+    },
+
+    // ---- STAGE 06: Multi-Branch Light & Media ----
+    // Branch A: ScatterMip + Bloom
+    {
+      id: 'p_scatter', kind: 'pass', stage: 's6', domain: 'post', loop: '×3', x: 1490, y: 252, w: 192, h: 72,
+      title: 'ScatterMip ×3', shader: 'ScatterMip.hlsl · t0..t2', badge: 'PYR',
+      sub2: 'Gi/2 → Gi/4 → Gi/8',
+      taps: [{ c: '#4f46e5', t: 'Alb' }, { c: '#0891b2', t: 'SDF' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1061-1070',
+      note: '3-level Gaussian subsurface scattering & diffusion pyramid (1/2, 1/4, 1/8 GI res) reused by Bloom, BlockLight, FogVolume, and Relight.'
+    },
+    {
+      id: 'rt_mip', kind: 'rt', stage: 's6', domain: 'post', stack: 3, x: 1490, y: 344, w: 192, h: 58,
+      title: 'ScatterMip 1..3', shape: 'Gi/2..8 · R11G11B10F ×3',
+      file: 'RadianceGpu/GiRenderer.cs · L520',
+      note: 'Three-level scattering pyramid (ScatterMip1, ScatterMip2, ScatterMip3). Aux-amortization reuses when inputs are stationary.'
+    },
+    {
+      id: 'p_bloom', kind: 'pass', stage: 's6', domain: 'post', x: 1700, y: 252, w: 190, h: 72,
+      title: 'BloomComposite', shader: 'BloomComposite.hlsl · t0..t2', badge: 'CS',
+      sub2: 'Dual-Kawase HDR Combine',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1071-1084',
+      note: 'Combines ScatterMip 1..3 on GiW/2 × GiH/2 with openSkyLuma thresholding into a single bloom buffer.'
+    },
+    {
+      id: 'rt_bloom', kind: 'rt', stage: 's6', domain: 'post', x: 1700, y: 344, w: 190, h: 58,
+      title: 'Bloom RT', shape: 'GiW/2×GiH/2 · R11G11B10F',
+      file: 'RadianceGpu/GiRenderer.cs · L521',
+      note: 'Pre-composited multi-mip global HDR bloom sampled by Relight on SRV slot t12.'
+    },
+
+    // Branch B: BlockLight + DualCorner
+    {
+      id: 'p_bl', kind: 'pass', stage: 's6', domain: 'gbuf', loop: '4-LDS', x: 1490, y: 468, w: 192, h: 76,
+      title: 'BlockLightSeed → BL', shader: 'Seed/Decay → 4-Pass LDS', badge: 'TILE',
+      sub2: 't0..t7 · Cold-Start ×2',
+      taps: [{ c: '#2563eb', t: 'G0+Alb' }, { c: '#d97706', t: 'Dyn' }, { c: '#0f766e', t: 'Mat+St' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1135-1160', feedback: true,
+      note: 'Precomputes per-tile BlockLightSeed + BlockLightDecay (RGBA16F) once from GI, Mip1, G0, MatLut, DynLight, StaticEmit & prev BlockLight, then runs zero-overlap 4-pass LDS propagation.'
+    },
+    {
+      id: 'rt_bl', kind: 'rt', stage: 's6', domain: 'gbuf', stack: 2, x: 1490, y: 564, w: 192, h: 60,
+      title: 'BlockLight ×2', shape: '(tx+1)×(ty+1) · RGBA16F ×2',
+      file: 'RadianceGpu/GiRenderer.cs · L373', feedback: true,
+      note: 'World-16px aligned tile-grid light penetration (BL0 ↔ BL1). Carries warm torch cones and solid interior falloff; persists across frames.'
+    },
+    {
+      id: 'p_corner', kind: 'pass', stage: 's6', domain: 'gbuf', x: 1700, y: 468, w: 190, h: 76,
+      title: 'CornerLight', shader: 'CornerLight.hlsl · t0 → u0', badge: 'LUT',
+      sub2: 'Dual-Grid Corner Pre-Eval',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1178-1187',
+      note: 'Resamples BlockLight to dual-grid tile corners so Relight issues 1 hardware bilinear fetch instead of 4 manual texel loads + 4 exp() per screen pixel.'
+    },
+    {
+      id: 'rt_corner', kind: 'rt', stage: 's6', domain: 'gbuf', x: 1700, y: 564, w: 190, h: 60,
+      title: 'DualCorner LUT', shape: '(tx+2)×(ty+2) · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L361',
+      note: 'Hardware-bilinear corner light lookup sampled by both FogVolume (t6) and Relight (t10).'
+    },
+
+    // Branch C: FogVolume + FogPreSample
+    {
+      id: 'p_fogvol', kind: 'pass', stage: 's6', domain: 'march', x: 1490, y: 690, w: 192, h: 74,
+      title: 'FogVolume', shader: 'FogVolume.hlsl · t0..t6 → u0', badge: 'VOL',
+      sub2: 'Participating Media & God Rays',
+      taps: [{ c: '#0891b2', t: 'SDF+Sky' }, { c: '#d97706', t: 'Dyn' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1232-1253',
+      note: 'Solves participating media & directional Tyndall shafts at GI resolution from ResolvedGI, SDF, SkyWinOcc, ScatterMip 1..2, DynamicLight, and DualCorner.'
+    },
+    {
+      id: 'rt_fogvol', kind: 'rt', stage: 's6', domain: 'march', x: 1490, y: 784, w: 192, h: 58,
+      title: 'FogVolume RT', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L522',
+      note: 'GI-resolution volumetric scattering & Tyndall field. Version-tracked to skip redundant FogPreSample rebuilds.'
+    },
+    {
+      id: 'p_fogpre', kind: 'pass', stage: 's6', domain: 'march', x: 1700, y: 690, w: 190, h: 74,
+      title: 'FogPreSample', shader: 'FogPreSample.cso · t3 → u0', badge: '9-TAP',
+      sub2: 'GI-Res Sun/Tent Pre-Filter',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1644-1663',
+      note: 'Moves the 9-tap sun-direction / tent fog filter from screen-res down to GI-res so full-screen FogComposite only needs 1 bilinear tap.'
+    },
+    {
+      id: 'rt_fogpre', kind: 'rt', stage: 's6', domain: 'march', x: 1700, y: 784, w: 190, h: 58,
+      title: 'FogPre RT', shape: 'GiW×GiH · RGBA16F',
+      file: 'RadianceGpu/GiRenderer.cs · L523',
+      note: 'Pre-filtered volumetric fog field consumed via single bilinear lookup by FogCompositeHdr (t4).'
+    },
+
+    // ---- STAGE 07: Screen-Space Relight & Composite ----
+    {
+      id: 'p_relight', kind: 'pass', stage: 's7', domain: 'comp', hero: true, x: 1952, y: 244, w: 270, h: 196,
+      title: 'Relight / Relight_Prod', shader: 'Relight_Prod.cso · t0..t16 → u0', badge: '17 SRVs',
+      sub2: 'Albedo × Irradiance · 3-Way Layer Shade',
+      inset: {
+        title: '3-BRANCH SHADING & SRV CONVERGENCE HUB',
+        steps: ['Sky / BG Penumbra', 'Wall / Cave GI+BL', 'Solid / Water PBR']
+      },
+      taps: [{ c: '#475569', t: 'Scr+Wth' }, { c: '#2563eb', t: 'G0+Ent' }, { c: '#0891b2', t: 'SDF' }, { c: '#d97706', t: 'Dyn' }, { c: '#0f766e', t: 'Mat+St' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1480-1588', spine: true,
+      note: 'Screen-resolution deferred relighting hub combining all 17 SRVs (t0..t16): Sky/BG isolation, Wall/Underground GI+BlockLight, Foreground/Water PBR + rim + caustics + bloom + weather.'
+    },
+    {
+      id: 'rt_lit', kind: 'rt', stage: 's7', domain: 'comp', x: 1952, y: 472, w: 270, h: 62,
+      title: 'ScreenRelit (LitHDR)', shape: 'ScreenW×H · R11G11B10F',
+      sub2: 'Linear HDR Intermediate',
+      file: 'RadianceGpu/HostContext.cs · L145', spine: true,
+      note: 'Linear HDR relit world image (R11G11B10_Float / RGBA16F fallback) handed to FogCompositeHdr.'
+    },
+    {
+      id: 'p_fogcomp', kind: 'pass', stage: 's7', domain: 'comp', x: 1952, y: 566, w: 270, h: 78,
+      title: 'FogCompositeHdr', shader: 'FogCompositeHdr.cso · t0..t4 → u0', badge: 'TONEMAP',
+      sub2: '1-Tap FogPre + ACES / sRGB Out',
+      taps: [{ c: '#2563eb', t: 'G0+Ent' }],
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1634-1678', spine: true,
+      note: 'Full-screen volumetric fog blend reading GI-res pre-sampled FogPre (t4) + FogVolume (t3) with G0/Entity depth masks, followed by exposure & tonemapping.'
+    },
+    {
+      id: 'rt_out', kind: 'rt', stage: 's7', domain: 'comp', hero: true, x: 1952, y: 676, w: 270, h: 68,
+      title: 'ScreenOut → screenTarget1', shape: 'ScreenW×H · RGBA8 · CopyResource',
+      sub2: 'Handed Back to Vanilla FNA',
+      file: 'LightingSystem.cs / HostContext.cs', spine: true,
+      note: 'Final sRGB frame copied back into FNA screenTarget1 via plain D3D11 CopyResource; vanilla then continues final sky/UI composition.'
+    },
+    {
+      id: 'p_debug', kind: 'pass', stage: 's7', domain: 'input', dashed: true, x: 1952, y: 774, w: 270, h: 74,
+      title: 'DebugView (F9 Tap)', shader: 'DebugView.hlsl · t0 → DebugTarget', badge: 'DIAG',
+      sub2: 'Resamples Any RT (GI / Mip / SDF / BL / G0)',
+      file: 'RadianceGpu/GiRenderer.Frame.cs · L1260-1317',
+      note: 'Optional diagnostic thumbnail pass: binds any intermediate RT (ResolvedGI, ScatterMip 1..3, SDF, BlockLight, MergedG0, MatLut, Layer Albedo) to t0.'
+    }
+  ];
+
+  // Exact verified D3D11 SRV/UAV edges (100% grounded in GiRenderer.Frame.cs)
+  // kind: 'spine' (primary flow), 'local' (intra/adjacent stage), 'bus' (shared highway), 'feedback' (cross-frame [t-1]), 'fast' (conditional fast path)
+  const EDGES = [
+    // Stage 01 internal
+    { from: 'in_verts',     to: 'p_raster',     reg: 'VB',   kind: 'spine',  uav: 'IA' },
+    { from: 'p_raster',     to: 'rt_layerg',    reg: 'RTV',  kind: 'spine',  uav: 'RTV0' },
+    { from: 'in_addlight',  to: 'p_dynlight',   reg: 'VB',   kind: 'local',  uav: 'IA' },
+    { from: 'p_dynlight',   to: 'rt_dynlight',  reg: 'RTV',  kind: 'local',  uav: 'Max' },
+
+    // Stage 01 → Stage 02
+    { from: 'in_layer_rt',  to: 'p_merge',      reg: 't5..t8', kind: 'spine' },
+    { from: 'rt_layerg',    to: 'p_merge',      reg: 't0..t4', kind: 'spine' },
+    { from: 'in_screen',    to: 'p_merge',      reg: 't9',     kind: 'bus',  bus: 'bus_screen' },
+    { from: 'in_matlut',    to: 'p_merge',      reg: 't10',    kind: 'bus',  bus: 'bus_mat' },
+
+    // Stage 02 internal
+    { from: 'p_merge',      to: 'rt_g0',        reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'p_merge',      to: 'rt_albedo',    reg: 'u1',   kind: 'spine', uav: 'u1' },
+    { from: 'p_merge',      to: 'rt_static',    reg: 'u2..u3', kind: 'fast', uav: 'u2..u3' },
+    { from: 'rt_static',    to: 'p_dynoverlay', reg: 't0..t1', kind: 'fast' },
+    { from: 'rt_layerg',    to: 'p_dynoverlay', reg: 't2 (Dyn)', kind: 'bus', bus: 'bus_entity' },
+    { from: 'in_screen',    to: 'p_dynoverlay', reg: 't3',   kind: 'bus',  bus: 'bus_screen' },
+    { from: 'p_dynoverlay', to: 'rt_g0',        reg: 'u0',   kind: 'fast', uav: 'u0', loopSide: 'right' },
+    { from: 'p_dynoverlay', to: 'rt_albedo',    reg: 'u1',   kind: 'fast', uav: 'u1', loopSide: 'right' },
+
+    // Stage 02 → Stage 03
+    { from: 'rt_g0',        to: 'p_jfa',        reg: 't0',   kind: 'spine' },
+    { from: 'rt_albedo',    to: 'p_jfa',        reg: 't1',   kind: 'local' },
+    { from: 'in_matlut',    to: 'p_jfa',        reg: 't2',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'rt_dynlight',  to: 'p_jfa',        reg: 't3',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'in_staticemit',to: 'p_jfa',        reg: 't4',   kind: 'bus',  bus: 'bus_mat' },
+
+    // Stage 03 internal
+    { from: 'p_jfa',        to: 'rt_jfa',       reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'rt_jfa',       to: 'p_jfatail',    reg: 't0',   kind: 'spine' },
+    { from: 'rt_g0',        to: 'p_jfatail',    reg: 't1',   kind: 'bus',  bus: 'bus_g0' },
+    { from: 'in_matlut',    to: 'p_jfatail',    reg: 't2',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'rt_albedo',    to: 'p_jfatail',    reg: 't3',   kind: 'bus',  bus: 'bus_albedo' },
+    { from: 'rt_hist',      to: 'p_jfatail',    reg: 't4 (Bounce)', kind: 'feedback', bus: 'bus_bounce' },
+    { from: 'rt_dynlight',  to: 'p_jfatail',    reg: 't5',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'in_staticemit',to: 'p_jfatail',    reg: 't6',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'p_jfatail',    to: 'rt_sdf',       reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'p_jfatail',    to: 'rt_skywin',    reg: 'u1',   kind: 'local', uav: 'u1' },
+    { from: 'p_jfatail',    to: 'rt_emitraw',   reg: 'u2',   kind: 'spine', uav: 'u2' },
+    { from: 'p_jfatail',    to: 'rt_wallemit',  reg: 'u3',   kind: 'local', uav: 'u3' },
+
+    // Stage 03 → Stage 04
+    { from: 'rt_emitraw',   to: 'p_emitpre',    reg: 't0',   kind: 'spine' },
+    { from: 'rt_dynlight',  to: 'p_emitpre',    reg: 't1',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'p_emitpre',    to: 'rt_emitmip0',  reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'rt_emitmip0',  to: 'p_emitdist',   reg: 't0',   kind: 'spine' },
+    { from: 'p_emitdist',   to: 'rt_emitdist',  reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'rt_sdf',       to: 'p_march',      reg: 't0',   kind: 'local' },
+    { from: 'rt_skywin',    to: 'p_march',      reg: 't1',   kind: 'local' },
+    { from: 'rt_emitmip0',  to: 'p_march',      reg: 't2',   kind: 'local', loopSide: 'right' },
+    { from: 'rt_emitdist',  to: 'p_march',      reg: 't3',   kind: 'spine' },
+    { from: 'p_march',      to: 'rt_march',     reg: 'u0',   kind: 'spine', uav: 'u0' },
+
+    // Stage 03/04 → Stage 05 (Radiance Cascades)
+    { from: 'rt_sdf',       to: 'p_rc',         reg: 't0',   kind: 'bus',  bus: 'bus_sdf' },
+    { from: 'rt_buckets',   to: 'p_rc',         reg: 't1 (Stitch)', kind: 'feedback', loopSide: 'right' },
+    { from: 'rt_skywin',    to: 'p_rc',         reg: 't2',   kind: 'bus',  bus: 'bus_sky' },
+    { from: 'in_skylut',    to: 'p_rc',         reg: 't3',   kind: 'bus',  bus: 'bus_sky' },
+    { from: 'rt_emitmip0',  to: 'p_rc',         reg: 't4',   kind: 'spine' },
+    { from: 'rt_march',     to: 'p_rc',         reg: 't5',   kind: 'spine' },
+    { from: 'rt_wallemit',  to: 'p_rc',         reg: 't8',   kind: 'bus',  bus: 'bus_sky' },
+    { from: 'p_rc',         to: 'rt_cas',       reg: 'u0',   kind: 'spine', uav: 'u0' },
+    { from: 'p_rc',         to: 'rt_buckets',   reg: 'u0 (K-Sink)', kind: 'fast', uav: 'u0' },
+
+    // Stage 05 Temporal
+    { from: 'rt_cas',       to: 'p_temporal',   reg: 't0',   kind: 'spine' },
+    { from: 'rt_hist',      to: 'p_temporal',   reg: 't1 (Prev)', kind: 'feedback', loopSide: 'left' },
+    { from: 'rt_sdf',       to: 'p_temporal',   reg: 't2',   kind: 'bus',  bus: 'bus_sdf' },
+    { from: 'p_temporal',   to: 'rt_hist',      reg: 'u0',   kind: 'spine', uav: 'u0' },
+
+    // Stage 05 → Stage 06 (3-Way Post-GI Fan-Out)
+    // Branch A: ScatterMip + Bloom
+    { from: 'rt_hist',      to: 'p_scatter',    reg: 't0',   kind: 'spine' },
+    { from: 'rt_albedo',    to: 'p_scatter',    reg: 't1',   kind: 'bus',  bus: 'bus_albedo' },
+    { from: 'rt_sdf',       to: 'p_scatter',    reg: 't2',   kind: 'bus',  bus: 'bus_sdf' },
+    { from: 'p_scatter',    to: 'rt_mip',       reg: 'u0',   kind: 'local', uav: 'u0' },
+    { from: 'rt_mip',       to: 'p_bloom',      reg: 't0..t2', kind: 'local' },
+    { from: 'p_bloom',      to: 'rt_bloom',     reg: 'u0',   kind: 'local', uav: 'u0' },
+
+    // Branch B: BlockLight + CornerLight
+    { from: 'rt_bl',        to: 'p_bl',         reg: 't0 (Prev)', kind: 'feedback', loopSide: 'left' },
+    { from: 'rt_hist',      to: 'p_bl',         reg: 't1',   kind: 'spine' },
+    { from: 'rt_mip',       to: 'p_bl',         reg: 't2 (Mip1)', kind: 'local' },
+    { from: 'rt_g0',        to: 'p_bl',         reg: 't3',   kind: 'bus',  bus: 'bus_g0' },
+    { from: 'in_matlut',    to: 'p_bl',         reg: 't4',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'rt_albedo',    to: 'p_bl',         reg: 't5',   kind: 'bus',  bus: 'bus_albedo' },
+    { from: 'rt_dynlight',  to: 'p_bl',         reg: 't6',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'in_staticemit',to: 'p_bl',         reg: 't7',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'p_bl',         to: 'rt_bl',        reg: 'u0',   kind: 'local', uav: 'u0' },
+    { from: 'rt_bl',        to: 'p_corner',     reg: 't0',   kind: 'local' },
+    { from: 'p_corner',     to: 'rt_corner',    reg: 'u0',   kind: 'local', uav: 'u0' },
+
+    // Branch C: FogVolume + FogPreSample
+    { from: 'rt_hist',      to: 'p_fogvol',     reg: 't0',   kind: 'spine' },
+    { from: 'rt_sdf',       to: 'p_fogvol',     reg: 't1',   kind: 'bus',  bus: 'bus_sdf' },
+    { from: 'rt_skywin',    to: 'p_fogvol',     reg: 't2',   kind: 'bus',  bus: 'bus_sky' },
+    { from: 'rt_mip',       to: 'p_fogvol',     reg: 't3..t4', kind: 'local' },
+    { from: 'rt_dynlight',  to: 'p_fogvol',     reg: 't5',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'rt_corner',    to: 'p_fogvol',     reg: 't6',   kind: 'local' },
+    { from: 'p_fogvol',     to: 'rt_fogvol',    reg: 'u0',   kind: 'local', uav: 'u0' },
+    { from: 'rt_fogvol',    to: 'p_fogpre',     reg: 't3',   kind: 'local' },
+    { from: 'p_fogpre',     to: 'rt_fogpre',    reg: 'u0',   kind: 'local', uav: 'u0' },
+
+    // Stage 06 & Buses → Stage 07 (Relight 17-SRV Convergence Hub)
+    { from: 'in_screen',    to: 'p_relight',    reg: 't0,t13,t16', kind: 'bus', bus: 'bus_screen' },
+    { from: 'rt_g0',        to: 'p_relight',    reg: 't1',   kind: 'bus',  bus: 'bus_g0' },
+    { from: 'rt_bl',        to: 'p_relight',    reg: 't2',   kind: 'local' },
+    { from: 'rt_hist',      to: 'p_relight',    reg: 't3',   kind: 'spine' },
+    { from: 'rt_sdf',       to: 'p_relight',    reg: 't4',   kind: 'bus',  bus: 'bus_sdf' },
+    { from: 'rt_mip',       to: 'p_relight',    reg: 't5..t7', kind: 'local' },
+    { from: 'in_matlut',    to: 'p_relight',    reg: 't8',   kind: 'bus',  bus: 'bus_mat' },
+    { from: 'rt_dynlight',  to: 'p_relight',    reg: 't9',   kind: 'bus',  bus: 'bus_dyn' },
+    { from: 'rt_corner',    to: 'p_relight',    reg: 't10',  kind: 'spine' },
+    { from: 'rt_layerg',    to: 'p_relight',    reg: 't11 (Ent)', kind: 'bus', bus: 'bus_entity' },
+    { from: 'rt_bloom',     to: 'p_relight',    reg: 't12',  kind: 'spine' },
+    { from: 'rt_fogvol',    to: 'p_relight',    reg: 't14',  kind: 'local' },
+    { from: 'in_staticemit',to: 'p_relight',    reg: 't15',  kind: 'bus',  bus: 'bus_mat' },
+    { from: 'p_relight',    to: 'rt_lit',       reg: 'u0',   kind: 'spine', uav: 'u0' },
+
+    // Stage 07 FogCompositeHdr → ScreenOut
+    { from: 'rt_lit',       to: 'p_fogcomp',    reg: 't0',   kind: 'spine' },
+    { from: 'rt_g0',        to: 'p_fogcomp',    reg: 't1',   kind: 'bus',  bus: 'bus_g0' },
+    { from: 'rt_layerg',    to: 'p_fogcomp',    reg: 't2 (Ent)', kind: 'bus', bus: 'bus_entity' },
+    { from: 'rt_fogvol',    to: 'p_fogcomp',    reg: 't3',   kind: 'local' },
+    { from: 'rt_fogpre',    to: 'p_fogcomp',    reg: 't4',   kind: 'spine' },
+    { from: 'p_fogcomp',    to: 'rt_out',       reg: 'u0',   kind: 'spine', uav: 'u0' },
+  ];
+
+  // Bus anchor riser / drop definitions for crisp schematic visualization
+  const BUS_TAPS = [
+    // Producers rising/dropping onto buses (routed cleanly through gutters, never crossing cards!)
+    { bus: 'bus_screen', x: 161,  yNode: 226, dir: 'up',   role: 'src' },
+    { bus: 'bus_g0',     x: 564,  yNode: 398, dir: 'up',   role: 'src', fromX: 544 },
+    { bus: 'bus_albedo', x: 572,  yNode: 480, dir: 'up',   role: 'src', fromX: 544 },
+    { bus: 'bus_dyn',    x: 308,  yNode: 642, dir: 'up',   role: 'src', fromX: 284 },
+    { bus: 'bus_sdf',    x: 848,  yNode: 546, dir: 'down', role: 'src', fromX: 824 },
+    { bus: 'bus_mat',    x: 304,  yNode: 705, dir: 'down', role: 'src', fromX: 284 },
+    { bus: 'bus_mat',    x: 304,  yNode: 761, dir: 'down', role: 'src', fromX: 284 },
+    { bus: 'bus_sky',    x: 161,  yNode: 840, dir: 'down', role: 'src' },
+    { bus: 'bus_sky',    x: 841,  yNode: 614, dir: 'down', role: 'src', fromX: 824 },
+    { bus: 'bus_bounce', x: 1128, yNode: 706, dir: 'down', role: 'src', fromX: 1158 },
+    { bus: 'bus_entity', x: 314,  yNode: 472, dir: 'down', role: 'src', fromX: 284 },
+
+    // Stage consumer taps (spaced cleanly so adjacent register labels never collide)
+    { bus: 'bus_screen', x: 441,  yNode: 178, dir: 'down', role: 'dst', label: 't9' },
+    { bus: 'bus_screen', x: 2096, yNode: 178, dir: 'down', role: 'dst', label: 't0,13,16' },
+    { bus: 'bus_g0',     x: 696,  yNode: 178, dir: 'down', role: 'dst', label: 't0,t1' },
+    { bus: 'bus_g0',     x: 1600, yNode: 178, dir: 'down', role: 'dst', label: 't3' },
+    { bus: 'bus_g0',     x: 2168, yNode: 178, dir: 'down', role: 'dst', label: 't1' },
+    { bus: 'bus_albedo', x: 632,  yNode: 178, dir: 'down', role: 'dst', label: 't1,t3' },
+    { bus: 'bus_albedo', x: 1554, yNode: 178, dir: 'down', role: 'dst', label: 't1,t5' },
+    { bus: 'bus_dyn',    x: 758,  yNode: 178, dir: 'down', role: 'dst', label: 't3,t5' },
+    { bus: 'bus_dyn',    x: 991,  yNode: 178, dir: 'down', role: 'dst', label: 't1' },
+    { bus: 'bus_dyn',    x: 1646, yNode: 178, dir: 'down', role: 'dst', label: 't5,t6' },
+    { bus: 'bus_dyn',    x: 2034, yNode: 178, dir: 'down', role: 'dst', label: 't9' },
+
+    { bus: 'bus_sdf',    x: 1245, yNode: 884, dir: 'up',   role: 'dst', label: 't0,t2' },
+    { bus: 'bus_sdf',    x: 1592, yNode: 884, dir: 'up',   role: 'dst', label: 't1,t2' },
+    { bus: 'bus_sdf',    x: 2046, yNode: 884, dir: 'up',   role: 'dst', label: 't4' },
+    { bus: 'bus_mat',    x: 441,  yNode: 884, dir: 'up',   role: 'dst', label: 't10' },
+    { bus: 'bus_mat',    x: 742,  yNode: 884, dir: 'up',   role: 'dst', label: 't2,t4,t6' },
+    { bus: 'bus_mat',    x: 1656, yNode: 884, dir: 'up',   role: 'dst', label: 't4,t7' },
+    { bus: 'bus_mat',    x: 2094, yNode: 884, dir: 'up',   role: 'dst', label: 't8,t15' },
+    { bus: 'bus_sky',    x: 1326, yNode: 884, dir: 'up',   role: 'dst', label: 't2,t3,t8' },
+    { bus: 'bus_sky',    x: 1540, yNode: 884, dir: 'up',   role: 'dst', label: 't2' },
+    { bus: 'bus_bounce', x: 650,  yNode: 884, dir: 'up',   role: 'dst', label: 't4 Bounce', feedback: true },
+    { bus: 'bus_entity', x: 2158, yNode: 884, dir: 'up',   role: 'dst', label: 't11,t2' },
+  ];
+
+  const NODE_MAP = Object.fromEntries(NODES.map(n => [n.id, n]));
+  const BUS_MAP  = Object.fromEntries(BUSES.map(b => [b.id, b]));
+  const STAGE_MAP = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+  // =========================================================================
+  // 2. STATE & SVG HELPERS
+  // =========================================================================
+  const state = {
+    theme: 'light',
+    mode: 'arch',       // 'arch' | 'spine' | 'feedback' | 'all'
+    selected: null,
+    hovered: null,
+    search: '',
+    tx: 0, ty: 0, scale: 1
+  };
+
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, parent = null) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  };
+
+  // Rounded orthogonal polyline path builder
+  function orthoPath(pts, r = 9) {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i - 1];
+      const [x1, y1] = pts[i];
+      const [x2, y2] = pts[i + 1];
+      const dx1 = x1 - x0, dy1 = y1 - y0;
+      const dx2 = x2 - x1, dy2 = y2 - y1;
+      const len1 = Math.hypot(dx1, dy1);
+      const len2 = Math.hypot(dx2, dy2);
+      if (len1 < 0.5 || len2 < 0.5) continue;
+      const cr = Math.min(r, len1 * 0.45, len2 * 0.45);
+      const ax = x1 - (dx1 / len1) * cr;
+      const ay = y1 - (dy1 / len1) * cr;
+      const bx = x1 + (dx2 / len2) * cr;
+      const by = y1 + (dy2 / len2) * cr;
+      d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${x1.toFixed(1)} ${y1.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+    return d;
+  }
+
+  // Compute clean route for each edge
+  function computeEdgePath(edge) {
+    const a = NODE_MAP[edge.from];
+    const b = NODE_MAP[edge.to];
+    const axL = a.x, axR = a.x + a.w, axC = a.x + a.w / 2;
+    const ayT = a.y, ayB = a.y + a.h, ayC = a.y + a.h / 2;
+    const bxL = b.x, bxR = b.x + b.w, bxC = b.x + b.w / 2;
+    const byT = b.y, byB = b.y + b.h, byC = b.y + b.h / 2;
+
+    // 1. Same-column vertical direct arrow (top -> bottom)
+    if (a.stage === b.stage && Math.abs(axC - bxC) < 40 && ayB <= byT + 4 && !edge.loopSide) {
+      return orthoPath([[axC, ayB], [bxC, byT]], 6);
+    }
+
+    // 2. Local loop-back (Temporal History[t-1], BlockLight[t-1], Amort Buckets, DynOverlay)
+    if (edge.loopSide === 'left') {
+      const lx = Math.min(axL, bxL) - 13;
+      return orthoPath([[axL, ayC], [lx, ayC], [lx, byC], [bxL, byC]], 9);
+    }
+    if (edge.loopSide === 'right') {
+      const rx = Math.max(axR, bxR) + 12;
+      return orthoPath([[axR, ayC], [rx, ayC], [rx, byC], [bxR, byC]], 9);
+    }
+
+    // 3. Stage 06 internal left-to-right branch step (rt_mip -> p_bloom, rt_bl -> p_corner, rt_fogvol -> p_fogpre)
+    if (a.stage === 's6' && b.stage === 's6' && axR < bxL) {
+      const midX = (axR + bxL) / 2;
+      return orthoPath([[axR, ayC], [midX, ayC], [midX, byC], [bxL, byC]], 7);
+    }
+
+    // 4. Stage 06 vertical inter-branch links (rt_mip -> p_bl, rt_mip -> p_fogvol, rt_corner -> p_fogvol)
+    if (a.stage === 's6' && b.stage === 's6') {
+      if (edge.from === 'rt_mip' && edge.to === 'p_bl') {
+        return orthoPath([[axC, ayB], [axC, byT]], 6);
+      }
+      if (edge.from === 'rt_mip' && edge.to === 'p_fogvol') {
+        const lx = a.x - 10;
+        return orthoPath([[axL, ayC + 10], [lx, ayC + 10], [lx, byC - 10], [bxL, byC - 10]], 7);
+      }
+      if (edge.from === 'rt_corner' && edge.to === 'p_fogvol') {
+        const midY = (ayB + byT) / 2;
+        return orthoPath([[axC, ayB], [axC, midY], [bxC + 36, midY], [bxC + 36, byT]], 8);
+      }
+    }
+
+    // 5. Stage 03 -> Stage 03 4-UAV fan-out (p_jfatail -> rt_skywin/rt_emitraw/rt_wallemit)
+    if (a.id === 'p_jfatail' && b.stage === 's3' && b.id !== 'rt_sdf') {
+      const lx = a.x - 9;
+      return orthoPath([[axL, ayB - 12], [lx, ayB - 12], [lx, byC], [bxL, byC]], 7);
+    }
+    if (a.id === 'p_merge' && b.id !== 'rt_g0') {
+      const lx = a.x - 9;
+      return orthoPath([[axL, ayB - 12], [lx, ayB - 12], [lx, byC], [bxL, byC]], 7);
+    }
+    if (a.id === 'p_rc' && b.id === 'rt_buckets') {
+      const lx = a.x - 9;
+      return orthoPath([[axL, ayB - 14], [lx, ayB - 14], [lx, byC], [bxL, byC]], 7);
+    }
+
+    // 6. Bus-routed long-range edge (travels along its dedicated Top/Bottom Bus rail!)
+    if (edge.bus && BUS_MAP[edge.bus]) {
+      const bus = BUS_MAP[edge.bus];
+      const by = bus.y;
+      const stA = STAGE_MAP[a.stage];
+      const stB = STAGE_MAP[b.stage];
+      if (bus.feedback) {
+        return orthoPath([
+          [axL, ayC],
+          [1128, ayC],
+          [1128, by],
+          [590, by],
+          [590, byC + 10],
+          [bxL, byC + 10]
+        ], 9);
+      }
+      const outX = (a.id === 'in_screen' || a.id === 'in_skylut') ? axC : stA.x + stA.w + 10;
+      const inX  = stB.x - 10;
+      if (bus.side === 'top') {
+        return orthoPath([
+          [a.id === 'in_screen' ? axC : axR, a.id === 'in_screen' ? ayT : ayC],
+          [outX, a.id === 'in_screen' ? by : ayC],
+          [outX, by],
+          [inX, by],
+          [inX, byC],
+          [bxL, byC]
+        ], 9);
+      } else {
+        const pts = (a.id === 'in_skylut')
+          ? [[axC, ayB], [axC, by], [inX, by], [inX, byC], [bxL, byC]]
+          : [[axR, ayC], [outX, ayC], [outX, by], [inX, by], [inX, byC], [bxL, byC]];
+        return orthoPath(pts, 9);
+      }
+    }
+
+    // 7. Adjacent-stage direct forward links (clean inter-stage gutter routing)
+    const stA = STAGE_MAP[a.stage];
+    const stB = STAGE_MAP[b.stage];
+    // Special 3-way fan-out from rt_hist -> Stage 06 branches + Relight
+    if (a.id === 'rt_hist' && b.id === 'p_relight') {
+      const gx1 = stA.x + stA.w + 13;
+      const topLane = 222;
+      const gx2 = stB.x - 14;
+      return orthoPath([[axR, ayC - 14], [gx1, ayC - 14], [gx1, topLane], [gx2, topLane], [gx2, byC - 30], [bxL, byC - 30]], 7);
+    }
+    if (a.id === 'rt_bl' && b.id === 'p_relight') {
+      const midY = 638;
+      const gx = stB.x - 18;
+      return orthoPath([[axC + 40, ayB], [axC + 40, midY], [gx, midY], [gx, byC + 20], [bxL, byC + 20]], 8);
+    }
+    if (a.id === 'rt_mip' && b.id === 'p_relight') {
+      const midY = 416;
+      const gx = stB.x - 22;
+      return orthoPath([[axC + 40, ayB], [axC + 40, midY], [gx, midY], [gx, byC - 10], [bxL, byC - 10]], 8);
+    }
+    if (a.id === 'rt_fogvol' && (b.id === 'p_relight' || b.id === 'p_fogcomp')) {
+      const midY = 856;
+      const gx = stB.x - 12;
+      return orthoPath([[axC + 40, ayB], [axC + 40, midY], [gx, midY], [gx, byC + 14], [bxL, byC + 14]], 8);
+    }
+
+    const gutterX = a.id === 'rt_albedo' ? stB.x - 18 : stB.x - 12;
+    return orthoPath([[axR, ayC], [gutterX, ayC], [gutterX, byC], [bxL, byC]], 8);
+  }
+
+  // =========================================================================
+  // 3. RENDER ENTIRE VECTOR DIAGRAM
+  // =========================================================================
+  const svg = document.getElementById('archSvg');
+  let rootG, edgesG, nodesG, overlayG, busG, busLabelsG;
+  let cachedNodes = new Map();
+  let cachedEdges = [];
+  let cachedBuses = [];
+  let pendingInteract = false;
+  let pendingTransform = false;
+
+  function scheduleInteract() {
+    if (pendingInteract) return;
+    pendingInteract = true;
+    requestAnimationFrame(() => {
+      pendingInteract = false;
+      applyInteractionState();
+    });
+  }
+
+  function scheduleTransform() {
+    if (pendingTransform) return;
+    pendingTransform = true;
+    requestAnimationFrame(() => {
+      pendingTransform = false;
+      applyTransform();
+    });
+  }
+
+  function buildSvg() {
+    const P = PALETTES[state.theme];
+    svg.innerHTML = '';
+    cachedNodes = new Map();
+    cachedEdges = [];
+    cachedBuses = [];
+
+    // Defs: crisp arrowheads only (ZERO Gaussian feDropShadow filters for 120fps compositing)
+    const defs = el('defs', {}, svg);
+
+    const arrowColors = {
+      neutral: P.wireNeutral,
+      input: P.domains.input.accent,
+      gbuf: P.domains.gbuf.accent,
+      sdf: P.domains.sdf.accent,
+      march: P.domains.march.accent,
+      rc: P.domains.rc.accent,
+      post: P.domains.post.accent,
+      comp: P.domains.comp.accent,
+      fb: P.domains.fb.accent,
+      up: state.theme === 'dark' ? '#38bdf8' : '#0284c7',
+      down: state.theme === 'dark' ? '#fb923c' : '#ea580c',
+    };
+    for (const [k, color] of Object.entries(arrowColors)) {
+      const m = el('marker', {
+        id: `arr-${k}`, viewBox: '0 0 10 10', refX: 8.5, refY: 5,
+        markerWidth: 6.5, markerHeight: 6.5, orient: 'auto-start-reverse'
+      }, defs);
+      el('path', { d: 'M 0.8 1.4 L 9.2 5 L 0.8 8.6 z', fill: color }, m);
+    }
+
+    rootG = el('g', { id: 'viewport' }, svg);
+
+    // --- A. Header Title Banner ---
+    drawHeader(P);
+
+    // --- B. Top & Bottom Shared RT Bus Containers ---
+    busG = el('g', { id: 'buses', 'pointer-events': 'none' }, rootG);
+    drawBusContainers(P);
+
+    // --- C. 7 Stage Swimlanes + Stage 06 Sub-lanes ---
+    const stagesG = el('g', { id: 'stages', 'pointer-events': 'none' }, rootG);
+    drawStages(P, stagesG);
+
+    // --- D. Footer Dock ---
+    drawFooter(P);
+
+    // --- E. Wires Layer ---
+    edgesG = el('g', { id: 'edges', 'pointer-events': 'none' }, rootG);
+    drawEdges(P);
+
+    // --- E2. Bus Pill Labels Layer (always crisp above wires!) ---
+    busLabelsG = el('g', { id: 'busLabels', 'pointer-events': 'none' }, rootG);
+    drawBusLabels(P);
+
+    // --- F. Nodes Layer ---
+    nodesG = el('g', { id: 'nodes' }, rootG);
+    drawNodes(P);
+
+    // --- G. Dynamic Register Pill Overlay Layer ---
+    overlayG = el('g', { id: 'overlay', 'pointer-events': 'none' }, rootG);
+
+    applyInteractionState();
+    applyTransform();
+  }
+
+  function drawHeader(P) {
+    const g = el('g', { 'pointer-events': 'none' }, rootG);
+    el('rect', {
+      x: 24, y: 16.5, width: 2212, height: 50, rx: 12,
+      fill: state.theme === 'dark' ? 'rgba(0,0,0,0.32)' : 'rgba(15,23,42,0.055)'
+    }, g);
+    el('rect', {
+      x: 24, y: 14, width: 2212, height: 50, rx: 12,
+      fill: P.headerBg, stroke: P.headerBorder, 'stroke-width': 1
+    }, g);
+
+    // Accent bar on left
+    el('rect', { x: 24, y: 14, width: 6, height: 50, rx: 3, fill: '#4f46e5' }, g);
+
+    const t1 = el('text', {
+      x: 44, y: 36, fill: P.ink, 'font-size': 16, 'font-weight': 760,
+      'font-family': 'Inter, "Segoe UI", "Microsoft YaHei", sans-serif', 'letter-spacing': '-0.02em'
+    }, g);
+    t1.textContent = 'RadianceCascadesTML — Multi-Pass GPU RenderTarget Dataflow Architecture';
+
+    const t2 = el('text', {
+      x: 44, y: 53, fill: P.ink3, 'font-size': 10.5, 'font-weight': 500,
+      'font-family': '"JetBrains Mono", Consolas, monospace'
+    }, g);
+    t2.textContent = 'D3D11 Compute (DXBC cs_5_0) + Raster · Zero-Copy FNA Integration · Cone-Traced Radiance Cascades · Multi-Bounce Diffuse Feedback';
+
+    // Metric pills on right
+    const pills = [
+      { txt: '7 PIPELINE STAGES',  col: '#4f46e5' },
+      { txt: '18+ COMPUTE/RASTER', col: '#0891b2' },
+      { txt: '28 RTs & BUFFERS',   col: '#d97706' },
+      { txt: '3 RECURRENT LOOPS',  col: '#e11d48' },
+    ];
+    let px = 2220;
+    for (let i = pills.length - 1; i >= 0; i--) {
+      const p = pills[i];
+      const pw = p.txt.length * 6.7 + 20;
+      px -= pw;
+      el('rect', {
+        x: px, y: 26, width: pw, height: 26, rx: 13,
+        fill: state.theme === 'dark' ? 'rgba(255,255,255,0.05)' : '#f8fafc',
+        stroke: p.col, 'stroke-opacity': 0.45, 'stroke-width': 1
+      }, g);
+      el('circle', { cx: px + 11, cy: 39, r: 3.3, fill: p.col }, g);
+      const tx = el('text', {
+        x: px + 20, y: 42.5, fill: P.ink2, 'font-size': 9.8, 'font-weight': 700,
+        'font-family': '"JetBrains Mono", Consolas, monospace'
+      }, g);
+      tx.textContent = p.txt;
+      px -= 9;
+    }
+  }
+
+  function drawBusContainers(P) {
+    // Top bus rail box
+    el('rect', {
+      x: 24, y: 74, width: 2212, height: 94, rx: 10,
+      fill: P.busBg, stroke: P.busBorder, 'stroke-width': 1
+    }, busG);
+    const tl = el('text', {
+      x: 36, y: 86, fill: P.ink4, 'font-size': 8.6, 'font-weight': 750,
+      'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.07em'
+    }, busG);
+    tl.textContent = 'TOP SHARED RT BROADCAST BUS  (LONG-RANGE GEOMETRY · ALBEDO · DYNAMIC LIGHT)';
+
+    // Bottom bus rail box
+    el('rect', {
+      x: 24, y: 896, width: 2212, height: 126, rx: 10,
+      fill: P.busBg, stroke: P.busBorder, 'stroke-width': 1
+    }, busG);
+    const bl = el('text', {
+      x: 36, y: 908, fill: P.ink4, 'font-size': 8.6, 'font-weight': 750,
+      'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.07em'
+    }, busG);
+    bl.textContent = 'BOTTOM SHARED RT BUS  &  CROSS-FRAME RECURRENT FEEDBACK  [t-1] → [t]';
+
+    // Render each horizontal bus rail (labels drawn later in busLabelsG above wires)
+    for (const b of BUSES) {
+      const bg = el('g', { class: 'bus-rail', 'data-bus': b.id, 'data-src': b.source }, busG);
+      cachedBuses.push({ id: b.id, feedback: !!b.feedback, el: bg });
+      el('line', {
+        x1: b.x1, y1: b.y, x2: b.x2, y2: b.y,
+        stroke: b.color,
+        'stroke-width': b.feedback ? 2.2 : 1.7,
+        'stroke-opacity': b.feedback ? 0.88 : 0.50,
+        'stroke-dasharray': b.feedback ? '7 5' : null,
+        'stroke-linecap': 'round'
+      }, bg);
+    }
+
+    // Draw clean riser/drop ticks connecting bus rails to stages
+    for (const tap of BUS_TAPS) {
+      const b = BUS_MAP[tap.bus];
+      const bg = busG.querySelector(`[data-bus="${tap.bus}"]`);
+      const pts = tap.fromX
+        ? [[tap.fromX, tap.yNode], [tap.x, tap.yNode], [tap.x, b.y]]
+        : [[tap.x, tap.yNode], [tap.x, b.y]];
+      el('path', {
+        d: orthoPath(pts, 6), fill: 'none',
+        stroke: b.color, 'stroke-width': tap.feedback ? 2.1 : 1.4,
+        'stroke-opacity': tap.feedback ? 0.9 : 0.48,
+        'stroke-dasharray': tap.feedback ? '5 4' : null,
+        'marker-end': tap.role === 'dst' ? (tap.feedback ? 'url(#arr-fb)' : null) : null
+      }, bg);
+      el('circle', {
+        cx: tap.x, cy: b.y, r: tap.role === 'src' ? 3.5 : 2.6,
+        fill: tap.role === 'src' ? b.color : P.cardBg,
+        stroke: b.color, 'stroke-width': 1.4
+      }, bg);
+      if (tap.label) {
+        const ty = b.side === 'top' ? tap.yNode - 4 : tap.yNode + 10;
+        const tx = el('text', {
+          x: tap.x + 4, y: ty, fill: b.color, 'font-size': 7.8, 'font-weight': 700,
+          'font-family': '"JetBrains Mono", Consolas, monospace', opacity: tap.feedback ? 0.96 : 0.78
+        }, bg);
+        tx.textContent = tap.label;
+      }
+    }
+  }
+
+  function drawBusLabels(P) {
+    for (const b of BUSES) {
+      const lg = el('g', { class: 'bus-rail', 'data-bus': b.id, 'data-src': b.source }, busLabelsG);
+      cachedBuses.push({ id: b.id, feedback: !!b.feedback, el: lg });
+      const lw = b.label.length * 5.55 + 18;
+      const lx = b.labelX !== undefined ? b.labelX : (b.x1 + 14);
+      el('rect', {
+        x: lx, y: b.y - 7.8, width: lw, height: 15.6, rx: 7.8,
+        fill: P.cardBg, stroke: b.color, 'stroke-width': 1.05, 'stroke-opacity': b.feedback ? 0.9 : 0.65
+      }, lg);
+      const lt = el('text', {
+        x: lx + 9, y: b.y + 3.0, fill: b.color, 'font-size': 8.4, 'font-weight': 720,
+        'font-family': '"JetBrains Mono", Consolas, monospace'
+      }, lg);
+      lt.textContent = b.label;
+    }
+  }
+
+  function drawStages(P, parent) {
+    for (const s of STAGES) {
+      const d = P.domains[s.domain];
+      const g = el('g', {}, parent);
+      el('rect', {
+        x: s.x, y: s.y, width: s.w, height: s.h, rx: 14,
+        fill: d.stageBg, stroke: d.stageBd, 'stroke-width': 1.25
+      }, g);
+
+      // Stage header band
+      el('path', {
+        d: `M ${s.x} ${s.y + 14} Q ${s.x} ${s.y} ${s.x + 14} ${s.y} L ${s.x + s.w - 14} ${s.y} Q ${s.x + s.w} ${s.y} ${s.x + s.w} ${s.y + 14} L ${s.x + s.w} ${s.y + 36} L ${s.x} ${s.y + 36} Z`,
+        fill: d.badgeBg, opacity: state.theme === 'dark' ? 0.75 : 0.78
+      }, g);
+
+      // Stage number pill
+      el('rect', { x: s.x + 10, y: s.y + 8, width: 24, height: 20, rx: 6, fill: d.accent }, g);
+      const nt = el('text', {
+        x: s.x + 22, y: s.y + 21.5, fill: '#ffffff', 'font-size': 10, 'font-weight': 800,
+        'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+      }, g);
+      nt.textContent = s.num;
+
+      const tt = el('text', {
+        x: s.x + 41, y: s.y + 19, fill: P.ink, 'font-size': 11.5, 'font-weight': 760,
+        'font-family': 'Inter, "Segoe UI", "Microsoft YaHei", sans-serif'
+      }, g);
+      tt.textContent = s.title;
+
+      const rt = el('text', {
+        x: s.x + 41, y: s.y + 31.5, fill: d.badgeInk, 'font-size': 8.6, 'font-weight': 650,
+        'font-family': '"JetBrains Mono", Consolas, monospace', opacity: 0.9
+      }, g);
+      rt.textContent = s.res;
+    }
+
+    // Stage 06 Parallel Branch sub-containers
+    for (const sl of SUBLANES) {
+      const d = P.domains[sl.colorKey];
+      el('rect', {
+        x: sl.x, y: sl.y, width: sl.w, height: sl.h, rx: 10,
+        fill: P.cardBg, 'fill-opacity': state.theme === 'dark' ? 0.45 : 0.62,
+        stroke: d.stroke, 'stroke-opacity': 0.35, 'stroke-width': 1, 'stroke-dasharray': '4 3'
+      }, parent);
+      const lb = el('text', {
+        x: sl.x + 11, y: sl.y + 15, fill: d.accent, 'font-size': 8.4, 'font-weight': 800,
+        'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.05em'
+      }, parent);
+      lb.textContent = sl.label;
+    }
+
+    // Technical annotation inset card in Stage 02 (Channel Packing Spec)
+    drawInsetCard(P, parent, 338, 718, 206, 146, 'gbuf', 'G0 CHANNEL PACKING (RGBA8)', [
+      ['R', 'Sprite alpha coverage'],
+      ['G', 'Semantic MatId (0..255)'],
+      ['B', 'shape[3:0] | layer[7:4]'],
+      ['A', 'Intrinsic emission (0..1)'],
+      ['Skip', '0-cost reuse if static clean']
+    ]);
+
+    // Technical annotation inset card in Stage 04 (Option B2 Cone-March note)
+    drawInsetCard(P, parent, 878, 762, 226, 102, 'march', 'OPTION B2 · CONE MARCHING', [
+      ['RG16F', 'Single 4B fetch in RC loop'],
+      ['.x', 'occDist (opaque occluders)'],
+      ['.y', '7×7 LDS tight emitDist'],
+    ]);
+
+    // Technical annotation inset card in Stage 05 (Amortization note)
+    drawInsetCard(P, parent, 1158, 764, 270, 100, 'rc', 'K-FRAME AMORTIZATION & MODE 2', [
+      ['Far', '1 bucket / frame (K ≤ 4)'],
+      ['Near', 'Stitched onto latest bucket'],
+      ['Still', 'Mode 2 skips near+TAA'],
+    ]);
+  }
+
+  function drawInsetCard(P, parent, x, y, w, h, domainKey, title, rows) {
+    const d = P.domains[domainKey];
+    const g = el('g', {}, parent);
+    el('rect', {
+      x, y, width: w, height: h, rx: 9,
+      fill: P.insetBg, stroke: d.stageBd, 'stroke-width': 1
+    }, g);
+    const ht = el('text', {
+      x: x + 10, y: y + 17, fill: d.accent, 'font-size': 8.3, 'font-weight': 800,
+      'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.04em'
+    }, g);
+    ht.textContent = title;
+    el('line', { x1: x + 10, y1: y + 23, x2: x + w - 10, y2: y + 23, stroke: d.stageBd, 'stroke-width': 0.8 }, g);
+
+    rows.forEach((r, idx) => {
+      const ry = y + 39 + idx * 20;
+      el('rect', {
+        x: x + 10, y: ry - 10, width: 34, height: 14, rx: 4,
+        fill: d.badgeBg
+      }, g);
+      const k = el('text', {
+        x: x + 27, y: ry, fill: d.badgeInk, 'font-size': 8.2, 'font-weight': 750,
+        'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+      }, g);
+      k.textContent = r[0];
+      const v = el('text', {
+        x: x + 51, y: ry, fill: P.ink2, 'font-size': 9.3, 'font-weight': 500,
+        'font-family': 'Inter, "Segoe UI", sans-serif'
+      }, g);
+      v.textContent = r[1];
+    });
+  }
+
+  function drawEdges(P) {
+    for (let i = 0; i < EDGES.length; i++) {
+      const e = EDGES[i];
+      const src = NODE_MAP[e.from];
+      const dPath = computeEdgePath(e);
+      const isFb = e.kind === 'feedback';
+      const isBus = e.kind === 'bus';
+      const isFast = e.kind === 'fast';
+      const color = isFb
+        ? P.domains.fb.accent
+        : (isBus && BUS_MAP[e.bus] ? BUS_MAP[e.bus].color : P.domains[src.domain].accent);
+      const arrKey = isFb ? 'fb' : src.domain;
+
+      const pEl = el('path', {
+        class: `wire wire-${e.kind}`,
+        'data-idx': i,
+        'data-from': e.from,
+        'data-to': e.to,
+        'data-kind': e.kind,
+        'data-bus': e.bus || '',
+        d: dPath,
+        fill: 'none',
+        stroke: color,
+        'stroke-width': e.kind === 'spine' ? 2.1 : (isFb ? 2.0 : 1.5),
+        'stroke-dasharray': isFb ? '6 4' : (isFast ? '4 4' : null),
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'marker-end': `url(#arr-${arrKey})`,
+        opacity: isBus ? 0.0 : (e.kind === 'spine' ? 0.92 : 0.72)
+      }, edgesG);
+      cachedEdges.push({ edge: e, el: pEl });
+    }
+  }
+
+  function drawNodes(P) {
+    const shColor = state.theme === 'dark' ? 'rgba(0,0,0,0.34)' : 'rgba(15,23,42,0.065)';
+    for (const n of NODES) {
+      const d = P.domains[n.domain];
+      const g = el('g', { class: 'node-g', 'data-id': n.id }, nodesG);
+      cachedNodes.set(n.id, { node: n, el: g, hay: `${n.title} ${n.shader || ''} ${n.shape || ''} ${n.file || ''} ${n.note || ''}`.toLowerCase() });
+
+      // Crisp zero-cost flat elevation shadow (replaces expensive SVG Gaussian feDropShadow)
+      el('rect', {
+        x: n.x, y: n.y + (n.hero ? 3 : 2), width: n.w, height: n.h,
+        rx: n.kind === 'pass' ? 10 : 7, fill: shColor
+      }, g);
+
+      // Stacked cards for multi-buffer RTs (×2, ×3, ×4, ×6, ×K)
+      if (n.stack && n.stack >= 2) {
+        const layers = Math.min(n.stack >= 4 ? 2 : 2, 2);
+        for (let s = layers; s >= 1; s--) {
+          const off = s * 3.5;
+          el('rect', {
+            x: n.x + off, y: n.y - off, width: n.w, height: n.h, rx: n.kind === 'pass' ? 10 : 7,
+            fill: d.fill, stroke: d.stroke, 'stroke-width': 1,
+            'stroke-opacity': 0.55 - s * 0.12,
+            'stroke-dasharray': n.dashed ? '4 3' : null
+          }, g);
+        }
+      }
+
+      // Focus glow ring (shown on hover / selection)
+      el('rect', {
+        class: 'focus-ring',
+        x: n.x - 3.5, y: n.y - 3.5, width: n.w + 7, height: n.h + 7,
+        rx: n.kind === 'pass' ? 12.5 : 10,
+        fill: 'none', stroke: state.theme === 'dark' ? '#818cf8' : '#4f46e5',
+        'stroke-width': 2.6
+      }, g);
+
+      if (n.kind === 'pass') {
+        // ---- COMPUTE / RASTER PASS CARD ----
+        el('rect', {
+          x: n.x, y: n.y, width: n.w, height: n.h, rx: 10,
+          fill: P.passBg, stroke: d.stroke, 'stroke-width': n.hero ? 2.0 : 1.45,
+          'stroke-dasharray': n.dashed ? '5 3.5' : null
+        }, g);
+
+        // Left colored accent bar
+        el('rect', {
+          x: n.x, y: n.y, width: 5.5, height: n.h, rx: 2.5,
+          fill: d.accent
+        }, g);
+
+        // Title
+        const t = el('text', {
+          x: n.x + 13, y: n.y + 19, fill: P.ink, 'font-size': 11.4, 'font-weight': 740,
+          'font-family': 'Inter, "Segoe UI", "Microsoft YaHei", sans-serif'
+        }, g);
+        t.textContent = n.title;
+
+        // Top-right badge (CS / RASTER / 14 PSOs / 17 SRVs / Loop)
+        const rightTag = n.loop || n.badge;
+        if (rightTag) {
+          const bw = rightTag.length * 5.7 + 12;
+          const bx = n.x + n.w - bw - 7;
+          el('rect', {
+            x: bx, y: n.y + 7, width: bw, height: 16, rx: 5,
+            fill: n.loop ? d.accent : d.badgeBg
+          }, g);
+          const bt = el('text', {
+            x: bx + bw / 2, y: n.y + 18,
+            fill: n.loop ? '#ffffff' : d.badgeInk,
+            'font-size': 8.4, 'font-weight': 780, 'text-anchor': 'middle',
+            'font-family': '"JetBrains Mono", Consolas, monospace'
+          }, g);
+          bt.textContent = rightTag;
+        }
+
+        // Shader monospace subtitle
+        const s1 = el('text', {
+          x: n.x + 13, y: n.y + 33, fill: d.accent, 'font-size': 8.7, 'font-weight': 650,
+          'font-family': '"JetBrains Mono", Consolas, monospace'
+        }, g);
+        s1.textContent = n.shader;
+
+        if (n.sub2) {
+          const s2 = el('text', {
+            x: n.x + 13, y: n.y + 45.5, fill: P.ink3, 'font-size': 8.6, 'font-weight': 500,
+            'font-family': 'Inter, "Segoe UI", sans-serif'
+          }, g);
+          s2.textContent = n.sub2;
+        }
+
+        // Nested sub-pipeline inset (e.g., Adaptive Bilinear A2 / 3-Branch Relight Hub)
+        if (n.inset) {
+          const iy = n.y + 55;
+          const ih = n.h - (n.taps ? 80 : 64);
+          el('rect', {
+            x: n.x + 12, y: iy, width: n.w - 22, height: ih, rx: 7,
+            fill: P.insetBg, stroke: d.stageBd, 'stroke-width': 1
+          }, g);
+          const it = el('text', {
+            x: n.x + 19, y: iy + 14, fill: d.badgeInk, 'font-size': 7.8, 'font-weight': 800,
+            'font-family': '"JetBrains Mono", Consolas, monospace'
+          }, g);
+          it.textContent = n.inset.title;
+
+          const steps = n.inset.steps;
+          const isRow = steps.length === 4;
+          if (isRow) {
+            const sw = (n.w - 48) / steps.length;
+            steps.forEach((st, idx) => {
+              const sx = n.x + 18 + idx * (sw + 5);
+              const sy = iy + 24;
+              el('rect', {
+                x: sx, y: sy, width: sw, height: 34, rx: 5,
+                fill: d.fill, stroke: d.stroke, 'stroke-width': 0.9
+              }, g);
+              const parts = st.split(' ');
+              const tA = el('text', {
+                x: sx + sw / 2, y: sy + 15, fill: P.ink, 'font-size': 7.9, 'font-weight': 730,
+                'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+              }, g);
+              tA.textContent = parts[0];
+              if (parts[1]) {
+                const tB = el('text', {
+                  x: sx + sw / 2, y: sy + 27, fill: P.ink3, 'font-size': 7.3,
+                  'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+                }, g);
+                tB.textContent = parts[1];
+              }
+              if (idx < steps.length - 1) {
+                el('path', {
+                  d: `M ${sx + sw + 1} ${sy + 17} L ${sx + sw + 4.5} ${sy + 17}`,
+                  stroke: d.accent, 'stroke-width': 1.3
+                }, g);
+              }
+            });
+          } else {
+            // 3 stacked horizontal branch pills (Relight 3-way shade)
+            steps.forEach((st, idx) => {
+              const sy = iy + 22 + idx * 27;
+              el('rect', {
+                x: n.x + 18, y: sy, width: n.w - 34, height: 21, rx: 5,
+                fill: d.fill, stroke: d.stroke, 'stroke-width': 0.9
+              }, g);
+              el('circle', { cx: n.x + 28, cy: sy + 10.5, r: 3, fill: d.accent }, g);
+              const lt = el('text', {
+                x: n.x + 36, y: sy + 13.8, fill: P.ink, 'font-size': 9.1, 'font-weight': 650,
+                'font-family': '"JetBrains Mono", Consolas, monospace'
+              }, g);
+              lt.textContent = st;
+            });
+          }
+        }
+
+        // Compact shared-bus input tap chips along the bottom of pass card
+        if (n.taps && n.taps.length) {
+          let tx = n.x + 13;
+          const ty = n.y + n.h - 19;
+          for (const tap of n.taps) {
+            const tw = tap.t.length * 5.0 + 14;
+            if (tx + tw > n.x + n.w - 6) break;
+            el('rect', {
+              x: tx, y: ty, width: tw, height: 13.5, rx: 6.5,
+              fill: P.insetBg, stroke: tap.c, 'stroke-width': 0.9, 'stroke-opacity': 0.7
+            }, g);
+            el('circle', { cx: tx + 5.5, cy: ty + 6.75, r: 2.3, fill: tap.c }, g);
+            const tt = el('text', {
+              x: tx + 10.5, y: ty + 9.6, fill: tap.c, 'font-size': 7.6, 'font-weight': 750,
+              'font-family': '"JetBrains Mono", Consolas, monospace'
+            }, g);
+            tt.textContent = tap.t;
+            tx += tw + 4;
+          }
+        }
+      } else {
+        // ---- RENDER TARGET / RESOURCE CARD ----
+        el('rect', {
+          x: n.x, y: n.y, width: n.w, height: n.h, rx: 7,
+          fill: d.fill, stroke: d.stroke, 'stroke-width': n.hero ? 2.0 : 1.3,
+          'stroke-dasharray': n.dashed ? '4.5 3' : null
+        }, g);
+
+        // Top RT header stripe
+        el('rect', {
+          x: n.x, y: n.y, width: n.w, height: 3.5, rx: 2,
+          fill: d.accent, opacity: 0.85
+        }, g);
+
+        // Small RT/IN tag badge on top-right
+        const kindTag = n.kind === 'input' ? 'IN' : (n.stack ? `RT ×${n.stack}` : 'RT');
+        const kw = kindTag.length * 5.4 + 10;
+        el('rect', {
+          x: n.x + n.w - kw - 6, y: n.y + 7, width: kw, height: 14, rx: 4,
+          fill: d.badgeBg
+        }, g);
+        const kt = el('text', {
+          x: n.x + n.w - kw / 2 - 6, y: n.y + 16.8, fill: d.badgeInk,
+          'font-size': 7.7, 'font-weight': 800, 'text-anchor': 'middle',
+          'font-family': '"JetBrains Mono", Consolas, monospace'
+        }, g);
+        kt.textContent = kindTag;
+
+        const tt = el('text', {
+          x: n.x + 10, y: n.y + 19.5, fill: P.ink, 'font-size': 10.8, 'font-weight': 720,
+          'font-family': 'Inter, "Segoe UI", "Microsoft YaHei", sans-serif'
+        }, g);
+        tt.textContent = n.title;
+
+        // Monospace resolution & DXGI format chip
+        const st = el('text', {
+          x: n.x + 10, y: n.y + 34.5, fill: d.badgeInk, 'font-size': 8.6, 'font-weight': 650,
+          'font-family': '"JetBrains Mono", Consolas, monospace'
+        }, g);
+        st.textContent = n.shape;
+
+        if (n.sub2 && n.h >= 58) {
+          const s2 = el('text', {
+            x: n.x + 10, y: n.y + 49, fill: P.ink3, 'font-size': 8.5, 'font-weight': 500,
+            'font-family': 'Inter, "Segoe UI", sans-serif'
+          }, g);
+          s2.textContent = n.sub2;
+        }
+      }
+
+      // Wire up interactive hover + click (rAF-coalesced, ignored during active pan drag)
+      g.addEventListener('mouseenter', () => {
+        if (drag) return;
+        state.hovered = n.id;
+        scheduleInteract();
+      });
+      g.addEventListener('mouseleave', () => {
+        if (state.hovered === n.id) {
+          state.hovered = null;
+          scheduleInteract();
+        }
+      });
+      g.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (dragMoved) return;
+        state.selected = (state.selected === n.id) ? null : n.id;
+        applyInteractionState();
+        renderInspector();
+      });
+    }
+  }
+
+  function drawFooter(P) {
+    const g = el('g', { 'pointer-events': 'none' }, rootG);
+    const fy = 1034, fh = 114;
+    const shColor = state.theme === 'dark' ? 'rgba(0,0,0,0.32)' : 'rgba(15,23,42,0.055)';
+
+    // Left: Decoupled Sky & Cloud Sidecar Passes
+    el('rect', { x: 24, y: fy + 2.5, width: 814, height: fh, rx: 12, fill: shColor }, g);
+    el('rect', {
+      x: 24, y: fy, width: 814, height: fh, rx: 12,
+      fill: P.headerBg, stroke: P.headerBorder, 'stroke-width': 1
+    }, g);
+    const st = el('text', {
+      x: 38, y: fy + 20, fill: P.ink3, 'font-size': 9.2, 'font-weight': 800,
+      'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.06em'
+    }, g);
+    st.textContent = 'DECOUPLED SIDECAR PASSES  (DRAWN DIRECTLY VIA VANILLA SPRITEBATCH)';
+
+    const drawMiniChain = (y, items, color) => {
+      let cx = 38;
+      items.forEach((it, idx) => {
+        const w = it.w;
+        el('rect', {
+          x: cx, y, width: w, height: 28, rx: it.pass ? 8 : 5,
+          fill: it.pass ? P.passBg : (state.theme === 'dark' ? '#172033' : '#f1f5f9'),
+          stroke: color, 'stroke-width': it.pass ? 1.3 : 0.9, 'stroke-opacity': it.pass ? 0.85 : 0.55
+        }, g);
+        const l1 = el('text', {
+          x: cx + w / 2, y: y + 12.5, fill: P.ink, 'font-size': 9.0, 'font-weight': 700,
+          'text-anchor': 'middle', 'font-family': 'Inter, "Segoe UI", sans-serif'
+        }, g);
+        l1.textContent = it.t;
+        const l2 = el('text', {
+          x: cx + w / 2, y: y + 23.5, fill: P.ink3, 'font-size': 7.6,
+          'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+        }, g);
+        l2.textContent = it.s;
+        if (idx < items.length - 1) {
+          el('line', {
+            x1: cx + w + 2, y1: y + 14, x2: cx + w + 18, y2: y + 14,
+            stroke: color, 'stroke-width': 1.4, 'marker-end': 'url(#arr-sdf)'
+          }, g);
+        }
+        cx += w + 22;
+      });
+    };
+
+    drawMiniChain(fy + 33, [
+      { t: 'SkyEvaluator (24h)', s: 'Splines + Biome', w: 136 },
+      { t: 'SkyDome.hlsl', s: 'CS · 8×float4 CB', w: 126, pass: true },
+      { t: 'SkyDome RT', s: 'RGBA8 Premult', w: 118 },
+      { t: 'Vanilla Sky Batch', s: 'Behind Parallax', w: 130 },
+    ], '#0284c7');
+
+    drawMiniChain(fy + 72, [
+      { t: 'TextureAssets.Cloud', s: 'Vanilla Sprites', w: 136 },
+      { t: 'CloudBake.hlsl', s: '1× 3-Lobe LUT', w: 118, pass: true },
+      { t: 'CloudLut (RGBA8)', s: 'Cached ≤256', w: 118 },
+      { t: 'CloudReshade.hlsl', s: 'Zero-Loop CS', w: 126, pass: true },
+      { t: 'CloudAtlas → BG', s: 'RGBA8 · 3-Layer', w: 126 },
+    ], '#0891b2');
+
+    // Right: Pipeline Legend
+    el('rect', { x: 864, y: fy + 2.5, width: 1372, height: fh, rx: 12, fill: shColor }, g);
+    el('rect', {
+      x: 864, y: fy, width: 1372, height: fh, rx: 12,
+      fill: P.headerBg, stroke: P.headerBorder, 'stroke-width': 1
+    }, g);
+    const lt = el('text', {
+      x: 878, y: fy + 20, fill: P.ink3, 'font-size': 9.2, 'font-weight': 800,
+      'font-family': '"JetBrains Mono", Consolas, monospace', 'letter-spacing': '0.06em'
+    }, g);
+    lt.textContent = 'PIPELINE LEGEND  &  RENDER TARGET / PASS NOTATION';
+
+    // Row 1: Shapes
+    const sy1 = fy + 44;
+    // Pass block swatch
+    el('rect', { x: 878, y: sy1 - 12, width: 32, height: 22, rx: 6, fill: P.passBg, stroke: '#4f46e5', 'stroke-width': 1.4 }, g);
+    el('rect', { x: 878, y: sy1 - 12, width: 4.5, height: 22, rx: 2, fill: '#4f46e5' }, g);
+    addLegendTxt(g, P, 918, sy1 - 1, 'Compute / Raster Pass', 'Shader · SRV → UAV');
+
+    // RT swatch
+    el('rect', { x: 1068, y: sy1 - 12, width: 32, height: 22, rx: 5, fill: P.domains.sdf.fill, stroke: '#0891b2', 'stroke-width': 1.3 }, g);
+    el('rect', { x: 1068, y: sy1 - 12, width: 32, height: 3, rx: 1.5, fill: '#0891b2' }, g);
+    addLegendTxt(g, P, 1108, sy1 - 1, 'RenderTarget (RT)', 'Resolution · DXGI Format');
+
+    // Stacked Multi-Buffer swatch
+    el('rect', { x: 1272, y: sy1 - 15, width: 30, height: 20, rx: 5, fill: P.domains.rc.fill, stroke: '#d97706', 'stroke-width': 1, opacity: 0.55 }, g);
+    el('rect', { x: 1268, y: sy1 - 11, width: 30, height: 20, rx: 5, fill: P.domains.rc.fill, stroke: '#d97706', 'stroke-width': 1.3 }, g);
+    addLegendTxt(g, P, 1308, sy1 - 1, 'Multi-Buffer / Ping-Pong', '×2 Swap · ×3 Mip · ×6 Layer · ×K');
+
+    // Dashed Fast-Path swatch
+    el('rect', { x: 1506, y: sy1 - 12, width: 32, height: 22, rx: 6, fill: P.passBg, stroke: '#64748b', 'stroke-width': 1.3, 'stroke-dasharray': '4 3' }, g);
+    addLegendTxt(g, P, 1546, sy1 - 1, 'Conditional / Fast-Path', 'DynOverlay · Amort · F9 Debug');
+
+    // Wire swatches
+    el('line', { x1: 1732, y1: sy1 - 1, x2: 1766, y2: sy1 - 1, stroke: '#4f46e5', 'stroke-width': 2.2, 'marker-end': 'url(#arr-gbuf)' }, g);
+    addLegendTxt(g, P, 1776, sy1 - 1, 'Primary Spine Flow', 'Direct RT transfer');
+
+    el('line', { x1: 1916, y1: sy1 - 1, x2: 1950, y2: sy1 - 1, stroke: '#e11d48', 'stroke-width': 2.1, 'stroke-dasharray': '6 4', 'marker-end': 'url(#arr-fb)' }, g);
+    addLegendTxt(g, P, 1960, sy1 - 1, 'Cross-Frame Feedback', '[t-1] → [t] TAA / Bounce / BL');
+
+    // Row 2: Domain color pills
+    const domains = [
+      { k: 'input', l: 'Input / Vanilla / CPU LUT' },
+      { k: 'gbuf',  l: 'G-Buffer & BlockLight' },
+      { k: 'sdf',   l: 'Occluder JFA & SDF' },
+      { k: 'march', l: 'Emit Prefilter, March & Fog' },
+      { k: 'rc',    l: 'Radiance Cascades & DynLight' },
+      { k: 'post',  l: 'Scatter Mip & HDR Bloom' },
+      { k: 'comp',  l: 'Screen Relight & Tonemap' },
+    ];
+    let dx = 878;
+    const sy2 = fy + 86;
+    for (const dm of domains) {
+      const col = P.domains[dm.k];
+      const w = dm.l.length * 5.8 + 26;
+      el('rect', {
+        x: dx, y: sy2 - 11, width: w, height: 22, rx: 11,
+        fill: col.fill, stroke: col.stroke, 'stroke-width': 1
+      }, g);
+      el('circle', { cx: dx + 11, cy: sy2, r: 4, fill: col.accent }, g);
+      const t = el('text', {
+        x: dx + 20, y: sy2 + 3.4, fill: P.ink2, 'font-size': 9.4, 'font-weight': 650,
+        'font-family': 'Inter, "Segoe UI", sans-serif'
+      }, g);
+      t.textContent = dm.l;
+      dx += w + 8;
+    }
+  }
+
+  function addLegendTxt(parent, P, x, y, title, sub) {
+    const t1 = el('text', {
+      x, y: y - 1.5, fill: P.ink, 'font-size': 9.8, 'font-weight': 700,
+      'font-family': 'Inter, "Segoe UI", sans-serif'
+    }, parent);
+    t1.textContent = title;
+    const t2 = el('text', {
+      x, y: y + 10.5, fill: P.ink3, 'font-size': 8.3,
+      'font-family': '"JetBrains Mono", Consolas, monospace'
+    }, parent);
+    t2.textContent = sub;
+  }
+
+  // =========================================================================
+  // 4. INTERACTION, LINEAGE TRACING & VIEW MODES
+  // =========================================================================
+  function applyInteractionState() {
+    const active = state.hovered || state.selected;
+    const q = state.search.trim().toLowerCase();
+    const P = PALETTES[state.theme];
+
+    const upNodes = new Set();
+    const downNodes = new Set();
+    const activeBuses = new Set();
+    const matchedNodes = q ? new Set() : null;
+
+    if (active) {
+      for (const e of EDGES) {
+        if (e.to === active) {
+          upNodes.add(e.from);
+          if (e.bus) activeBuses.add(e.bus);
+        }
+        if (e.from === active) {
+          downNodes.add(e.to);
+          if (e.bus) activeBuses.add(e.bus);
+        }
+      }
+    }
+
+    // Update nodes (O(N) via pre-cached Map, zero querySelectorAll)
+    for (const [id, rec] of cachedNodes) {
+      const n = rec.node;
+      const ng = rec.el;
+      ng.classList.toggle('selected', id === state.selected);
+
+      let dim = false;
+      if (active) {
+        dim = id !== active && !upNodes.has(id) && !downNodes.has(id);
+      } else if (q) {
+        const hit = rec.hay.includes(q);
+        if (hit) matchedNodes.add(id);
+        dim = !hit;
+      } else if (state.mode === 'spine') {
+        dim = !n.spine;
+      } else if (state.mode === 'feedback') {
+        dim = !n.feedback && id !== 'p_jfatail' && id !== 'p_temporal' && id !== 'p_rc' && id !== 'p_bl';
+      }
+      ng.classList.toggle('dim', dim);
+    }
+
+    // Update bus rails + bus pill labels in sync (zero querySelectorAll)
+    for (let i = 0; i < cachedBuses.length; i++) {
+      const b = cachedBuses[i];
+      let dim = false;
+      let hl = false;
+      if (active) {
+        hl = activeBuses.has(b.id);
+        dim = !hl;
+      } else if (state.mode === 'spine') {
+        dim = b.feedback;
+      } else if (state.mode === 'feedback') {
+        dim = !b.feedback;
+        hl = b.feedback;
+      }
+      b.el.classList.toggle('dim', dim);
+      b.el.classList.toggle('hl', hl);
+    }
+
+    // Clear dynamic register badge overlay
+    overlayG.textContent = '';
+
+    // Update wires (zero querySelectorAll)
+    for (let i = 0; i < cachedEdges.length; i++) {
+      const rec = cachedEdges[i];
+      const e = rec.edge;
+      const w = rec.el;
+      const isBus = e.kind === 'bus';
+      const isFb = e.kind === 'feedback';
+      const isBusFb = isFb && Boolean(e.bus);
+
+      w.classList.remove('dim', 'hl-up', 'hl-down', 'hl-fb');
+
+      if (active) {
+        if (e.to === active) {
+          w.classList.add(isFb ? 'hl-fb' : 'hl-up');
+          w.setAttribute('opacity', '1');
+          drawRegBadge(e, 'in', P);
+        } else if (e.from === active) {
+          w.classList.add(isFb ? 'hl-fb' : 'hl-down');
+          w.setAttribute('opacity', '1');
+          drawRegBadge(e, 'out', P);
+        } else {
+          w.classList.add('dim');
+          w.setAttribute('opacity', (isBus || isBusFb) ? '0' : '0.06');
+        }
+      } else if (q) {
+        const bothHit = matchedNodes.has(e.from) && matchedNodes.has(e.to);
+        w.setAttribute('opacity', bothHit ? '0.9' : ((isBus || isBusFb) ? '0' : '0.08'));
+      } else if (state.mode === 'all') {
+        w.setAttribute('opacity', isBus ? '0.42' : '0.88');
+      } else if (state.mode === 'spine') {
+        w.setAttribute('opacity', e.kind === 'spine' ? '0.95' : ((isBus || isBusFb) ? '0' : '0.1'));
+      } else if (state.mode === 'feedback') {
+        const isRel = isFb || e.kind === 'fast';
+        w.setAttribute('opacity', isRel ? '0.96' : (isBus ? '0' : '0.09'));
+      } else {
+        w.setAttribute('opacity', (isBus || isBusFb) ? '0' : (e.kind === 'spine' ? '0.92' : '0.72'));
+      }
+    }
+  }
+
+  function drawRegBadge(edge, dir, P) {
+    if (!edge.reg) return;
+    const node = NODE_MAP[dir === 'in' ? edge.from : edge.to];
+    const col = edge.kind === 'feedback'
+      ? P.domains.fb.accent
+      : (dir === 'in'
+          ? (state.theme === 'dark' ? '#38bdf8' : '#0284c7')
+          : (state.theme === 'dark' ? '#fb923c' : '#ea580c'));
+    const txt = edge.reg;
+    const bw = txt.length * 5.6 + 12;
+    const bx = node.x + node.w - bw - 6;
+    const by = node.y + node.h - 10;
+
+    el('rect', {
+      x: bx, y: by, width: bw, height: 15, rx: 7.5,
+      fill: col, stroke: P.cardBg, 'stroke-width': 1.5
+    }, overlayG);
+    const t = el('text', {
+      x: bx + bw / 2, y: by + 10.6, fill: '#ffffff', 'font-size': 8.2, 'font-weight': 800,
+      'text-anchor': 'middle', 'font-family': '"JetBrains Mono", Consolas, monospace'
+    }, overlayG);
+    t.textContent = txt;
+  }
+
+  // =========================================================================
+  // 5. INSPECTOR PANEL
+  // =========================================================================
+  const inspector = document.getElementById('inspector');
+
+  function renderInspector() {
+    const id = state.selected;
+    if (!id || !NODE_MAP[id]) {
+      inspector.innerHTML = `
+        <div class="ins-eyebrow">
+          <span class="ins-badge" style="background:var(--accent-soft);color:var(--accent)">PIPELINE OVERVIEW</span>
+        </div>
+        <h2 class="ins-title">Radiance Cascades GI</h2>
+        <div class="ins-sub">D3D11 Compute &amp; Raster · Zero-Copy FNA</div>
+        <p class="ins-note">
+          基于 D3D11 实际调度链路构建的 GPU RenderTarget 数据流全景图。点击任意 <b>RT 纹理</b> 或 <b>Compute / Raster Pass</b> 可查看其精确的 <code>t0..t16</code> / <code>u0..u3</code> 绑定、像素格式、分辨率与上下游依赖。
+        </p>
+
+        <div class="ins-sec">
+          <h3>核心架构亮点</h3>
+          <div class="kv-grid">
+            <span class="kv-k">光栅捕获</span><span class="kv-v">6 层伴随 RGBA8</span>
+            <span class="kv-k">增量合并</span><span class="kv-v">Static Cache + DynMask</span>
+            <span class="kv-k">距离场</span><span class="kv-v">12.4 fp JFA + 4B March</span>
+            <span class="kv-k">核心级联</span><span class="kv-v">14 PSOs + A2 Indirect</span>
+            <span class="kv-k">时间复用</span><span class="kv-v">K-Bucket + YCoCg TAA</span>
+            <span class="kv-k">多次反弹</span><span class="kv-v">Hist[t-1] → JFA t4</span>
+            <span class="kv-k">屏幕合成</span><span class="kv-v">17-SRV Relight → HDR</span>
+          </div>
+        </div>
+
+        <div class="ins-sec">
+          <h3>关键枢纽节点（点击跳转）</h3>
+          <div class="port-list">
+            ${['rt_g0', 'p_jfatail', 'rt_march', 'p_rc', 'rt_hist', 'p_bl', 'p_relight', 'p_fogcomp'].map(nid => {
+              const n = NODE_MAP[nid];
+              return `<button class="port-item" data-jump="${nid}">
+                <span class="port-reg ${n.kind === 'pass' ? 'uav' : 'srv'}">${n.kind === 'pass' ? 'PASS' : 'RT'}</span>
+                <div class="port-body">
+                  <div class="port-name">${n.title}</div>
+                  <div class="port-meta">${n.shader || n.shape}</div>
+                </div>
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+      bindJumpButtons();
+      return;
+    }
+
+    const n = NODE_MAP[id];
+    const st = STAGE_MAP[n.stage];
+    const inputs = EDGES.filter(e => e.to === id);
+    const outputs = EDGES.filter(e => e.from === id);
+    const kindLabel = n.kind === 'pass' ? 'COMPUTE / RASTER PASS' : (n.kind === 'input' ? 'EXTERNAL / CPU INPUT' : 'GPU RENDER TARGET');
+
+    inspector.innerHTML = `
+      <div class="ins-eyebrow">
+        <span class="ins-badge" style="background:var(--accent-soft);color:var(--accent)">${kindLabel}</span>
+        <span class="ins-badge" style="background:var(--surface-2);color:var(--ink-3)">Stage ${st.num}</span>
+      </div>
+      <h2 class="ins-title">${n.title}</h2>
+      <div class="ins-sub">${n.shader || n.shape || ''}</div>
+      <p class="ins-note">${n.note || ''}</p>
+
+      <div class="ins-sec">
+        <h3>SPECIFICATION</h3>
+        <div class="kv-grid">
+          <span class="kv-k">Stage</span><span class="kv-v">${st.num} · ${st.title}</span>
+          ${n.shape ? `<span class="kv-k">Shape / Format</span><span class="kv-v">${n.shape}</span>` : ''}
+          ${n.shader ? `<span class="kv-k">Shader / Pass</span><span class="kv-v">${n.shader}</span>` : ''}
+          ${n.stack ? `<span class="kv-k">Multi-Buffer</span><span class="kv-v">×${n.stack} Buffers</span>` : ''}
+          <span class="kv-k">Source</span><span class="kv-v">${n.file || 'GiRenderer.Frame.cs'}</span>
+        </div>
+      </div>
+
+      ${n.channels ? `
+        <div class="ins-sec">
+          <h3>CHANNEL PACKING</h3>
+          <table class="pack-table">
+            ${n.channels.map(([ch, desc]) => `<tr><td>${ch}</td><td>${desc}</td></tr>`).join('')}
+          </table>
+        </div>
+      ` : ''}
+
+      <div class="ins-sec">
+        <h3>UPSTREAM SOURCES (READS) <span>${inputs.length}</span></h3>
+        <div class="port-list">
+          ${inputs.length ? inputs.map(e => {
+            const src = NODE_MAP[e.from];
+            const cls = e.kind === 'feedback' ? 'fb' : 'srv';
+            return `<button class="port-item" data-jump="${src.id}">
+              <span class="port-reg ${cls}">${e.reg || 'IN'}</span>
+              <div class="port-body">
+                <div class="port-name">${src.title}</div>
+                <div class="port-meta">${src.shape || src.shader || ''}</div>
+              </div>
+            </button>`;
+          }).join('') : '<div style="font-size:11.5px;color:var(--ink-4)">Root pipeline input (no GPU producer)</div>'}
+        </div>
+      </div>
+
+      <div class="ins-sec">
+        <h3>DOWNSTREAM CONSUMERS (WRITES / FEEDS) <span>${outputs.length}</span></h3>
+        <div class="port-list">
+          ${outputs.length ? outputs.map(e => {
+            const dst = NODE_MAP[e.to];
+            const cls = e.kind === 'feedback' ? 'fb' : 'uav';
+            return `<button class="port-item" data-jump="${dst.id}">
+              <span class="port-reg ${cls}">${e.reg || 'OUT'}</span>
+              <div class="port-body">
+                <div class="port-name">${dst.title}</div>
+                <div class="port-meta">${dst.shader || dst.shape || ''}</div>
+              </div>
+            </button>`;
+          }).join('') : '<div style="font-size:11.5px;color:var(--ink-4)">Final screen output</div>'}
+        </div>
+      </div>
+    `;
+    bindJumpButtons();
+  }
+
+  function bindJumpButtons() {
+    inspector.querySelectorAll('[data-jump]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selected = btn.getAttribute('data-jump');
+        applyInteractionState();
+        renderInspector();
+      });
+    });
+  }
+
+  // =========================================================================
+  // 6. NATIVE VECTOR VIEWBOX PAN / ZOOM (1:1 POINT-TO-POINT SHARP AT ALL ZOOMS)
+  // =========================================================================
+  const stageEl = document.getElementById('stage');
+  const zoomValEl = document.getElementById('zoomVal');
+
+  // Camera state in SVG world coordinates:
+  // (vbX, vbY) = top-left of visible SVG viewBox; scale = CSS px per SVG unit (1.0 = exact 1:1)
+  const cam = { vbX: 0, vbY: 0, scale: 1 };
+
+  function applyTransform() {
+    const sw = Math.max(1, stageEl.clientWidth);
+    const sh = Math.max(1, stageEl.clientHeight);
+    const vw = sw / cam.scale;
+    const vh = sh / cam.scale;
+    svg.setAttribute('viewBox', `${cam.vbX.toFixed(2)} ${cam.vbY.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
+    zoomValEl.textContent = `${Math.round(cam.scale * 100)}%`;
+  }
+
+  function fitToStage() {
+    const sw = Math.max(1, stageEl.clientWidth);
+    const sh = Math.max(1, stageEl.clientHeight);
+    const pad = 12;
+    cam.scale = Math.min((sw - pad * 2) / CANVAS.w, (sh - pad * 2) / CANVAS.h);
+    const vw = sw / cam.scale;
+    const vh = sh / cam.scale;
+    cam.vbX = (CANVAS.w - vw) * 0.5;
+    cam.vbY = (CANVAS.h - vh) * 0.5;
+    applyTransform();
+  }
+
+  function zoomToOneToOne() {
+    const sw = Math.max(1, stageEl.clientWidth);
+    const sh = Math.max(1, stageEl.clientHeight);
+    const cx = cam.vbX + (sw / cam.scale) * 0.5;
+    const cy = cam.vbY + (sh / cam.scale) * 0.5;
+    cam.scale = 1;
+    cam.vbX = cx - sw * 0.5;
+    cam.vbY = cy - sh * 0.5;
+    applyTransform();
+  }
+
+  function zoomBy(factor, clientX, clientY) {
+    const next = Math.max(0.28, Math.min(4.0, cam.scale * factor));
+    // Anchor exact SVG world point under cursor
+    const worldX = cam.vbX + clientX / cam.scale;
+    const worldY = cam.vbY + clientY / cam.scale;
+    cam.scale = next;
+    cam.vbX = worldX - clientX / cam.scale;
+    cam.vbY = worldY - clientY / cam.scale;
+    scheduleTransform();
+  }
+
+  let drag = null;
+  let dragMoved = false;
+  stageEl.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 0) return;
+    if (ev.target.closest('.hud-pill')) return;
+    dragMoved = false;
+    drag = { x: ev.clientX, y: ev.clientY, vbX: cam.vbX, vbY: cam.vbY };
+    stageEl.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', (ev) => {
+    if (!drag) return;
+    const dx = ev.clientX - drag.x;
+    const dy = ev.clientY - drag.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+    cam.vbX = drag.vbX - dx / cam.scale;
+    cam.vbY = drag.vbY - dy / cam.scale;
+    scheduleTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    drag = null;
+    stageEl.classList.remove('dragging');
+  });
+  svg.addEventListener('click', (ev) => {
+    if (dragMoved) { dragMoved = false; return; }
+    if (!ev.target.closest('.node-g')) {
+      state.selected = null;
+      applyInteractionState();
+      renderInspector();
+    }
+  });
+  stageEl.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    const rect = stageEl.getBoundingClientRect();
+    zoomBy(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - rect.left, ev.clientY - rect.top);
+  }, { passive: false });
+  stageEl.addEventListener('dblclick', fitToStage);
+  window.addEventListener('resize', scheduleTransform);
+
+  // =========================================================================
+  // 7. TOOLBAR ACTIONS & EXPORT (SVG + 2x PNG)
+  // =========================================================================
+  document.getElementById('modeSeg').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-mode]');
+    if (!btn) return;
+    state.mode = btn.getAttribute('data-mode');
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b === btn));
+    applyInteractionState();
+  });
+
+  document.getElementById('searchInput').addEventListener('input', (ev) => {
+    state.search = ev.target.value;
+    scheduleInteract();
+  });
+
+  const btnTheme = document.getElementById('btnTheme');
+  btnTheme.addEventListener('click', () => {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', state.theme);
+    btnTheme.textContent = `Theme: ${state.theme === 'light' ? 'Light' : 'Dark'}`;
+    buildSvg();
+  });
+
+  document.getElementById('btnFit').addEventListener('click', fitToStage);
+  document.getElementById('zoomReset').addEventListener('click', fitToStage);
+  document.getElementById('zoomIn').addEventListener('click', () => {
+    const r = stageEl.getBoundingClientRect();
+    zoomBy(1.2, r.width / 2, r.height / 2);
+  });
+  document.getElementById('zoomOut').addEventListener('click', () => {
+    const r = stageEl.getBoundingClientRect();
+    zoomBy(1 / 1.2, r.width / 2, r.height / 2);
+  });
+
+  const btnIns = document.getElementById('btnInspector');
+  btnIns.addEventListener('click', () => {
+    const collapsed = inspector.classList.toggle('collapsed');
+    btnIns.classList.toggle('active', !collapsed);
+    setTimeout(scheduleTransform, 200);
+  });
+
+  function serializeCleanSvg() {
+    const P = PALETTES[state.theme];
+    const clone = svg.cloneNode(true);
+    clone.setAttribute('viewBox', `0 0 ${CANVAS.w} ${CANVAS.h}`);
+    clone.setAttribute('width', CANVAS.w);
+    clone.setAttribute('height', CANVAS.h);
+    const defs = clone.querySelector('defs');
+    const pat = el('pattern', { id: 'dotGrid', width: 20, height: 20, patternUnits: 'userSpaceOnUse' }, defs);
+    el('circle', { cx: 1, cy: 1, r: 0.9, fill: state.theme === 'dark' ? '#1e293b' : '#dfe6ef' }, pat);
+    const vp = clone.querySelector('#viewport');
+    const bgRect = el('rect', { x: 0, y: 0, width: CANVAS.w, height: CANVAS.h, fill: P.canvasBg });
+    const dotRect = el('rect', { x: 0, y: 0, width: CANVAS.w, height: CANVAS.h, fill: 'url(#dotGrid)' });
+    clone.insertBefore(dotRect, vp);
+    clone.insertBefore(bgRect, dotRect);
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+  }
+
+  document.getElementById('btnExportSvg').addEventListener('click', () => {
+    const blob = new Blob([serializeCleanSvg()], { type: 'image/svg+xml;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `RadianceCascadesTML_RT_Architecture_${state.theme}.svg`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  document.getElementById('btnExportPng').addEventListener('click', () => {
+    const svgStr = serializeCleanSvg();
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const c = document.createElement('canvas');
+      c.width = CANVAS.w * scale;
+      c.height = CANVAS.h * scale;
+      const ctx = c.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = `RadianceCascadesTML_RT_Architecture_${state.theme}_2x.png`;
+      a.click();
+    };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (document.activeElement.tagName === 'INPUT') return;
+    if (ev.key === 'Escape') {
+      state.selected = null;
+      state.hovered = null;
+      applyInteractionState();
+      renderInspector();
+    } else if (ev.key === '0') {
+      fitToStage();
+    } else if (ev.key === '1') {
+      zoomToOneToOne();
+    } else if (ev.key === '=' || ev.key === '+') {
+      const r = stageEl.getBoundingClientRect();
+      zoomBy(1.18, r.width / 2, r.height / 2);
+    } else if (ev.key === '-') {
+      const r = stageEl.getBoundingClientRect();
+      zoomBy(1 / 1.18, r.width / 2, r.height / 2);
+    }
+  });
+
+  // Boot
+  buildSvg();
+  fitToStage();
+  renderInspector();
+})();
+</script>
+</body>
+</html>

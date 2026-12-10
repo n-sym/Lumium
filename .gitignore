@@ -1,0 +1,42 @@
+bin/
+obj/
+*.user
+*.suo
+# lib/ is a BUILD INPUT, not source: the Vortice / SharpGen D3D11 bindings are restored
+# from NuGet by tools/fetch-libs.ps1 (pinned version + SHA-256 per file). Run it once after
+# cloning; the csproj <Reference> items and build.txt dllReferences both resolve to lib/.
+lib/
+# Only loose shaders next to their sources are ignored. Shaders/compiled/*.cso are tracked on
+# purpose: they ship in the .tmod and are what gets packed when fxc is not installed.
+Shaders/*.cso
+
+# hand-off / planning notes stay out of the repo: only README and the two HANDOFF
+# documents are tracked, everything else is scratch
+*_PLAN.md
+*_REVIEW.md
+
+# local agent / tool working files
+.zcode/
+.claude/
+.gemini/
+.temp/
+__pycache__/
+.venv/
+venv/
+
+# IDE workspaces - the same folders build.txt keeps out of the .tmod
+.vs/
+.vscode/
+.idea/
+
+# build products and scratch files
+*.tmod
+compile_temp/
+*.log
+*.tmp
+*.bak
+
+# OS artifacts
+Thumbs.db
+desktop.ini
+.DS_Store

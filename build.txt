@@ -1,0 +1,25 @@
+displayName = Lumium
+author = Gemini 4 Argon, GLM 5.3 Flash, et al.
+version = 0.1
+
+# Client-only: the mod never sends a packet and does nothing on a dedicated server, so
+# leaving it at the default (Both) would make it impossible to join any server that does
+# not also install it.
+side = Client
+includeSource = true
+
+# Everything in the .tmod is downloaded by every subscriber, and the packager walks the
+# whole source folder. Keep workspace/IDE/dev-only material out, while keeping .cs,
+# .csproj and Shaders/*.hlsl* so users can Extract and rebuild the mod cleanly.
+#   tools/*          skytest harness, acceptance scripts, and their bin/obj trees
+#   docs/*           architecture diagram (HTML + SVG)
+#   *.md             README / HANDOFF / SKY_HANDOFF
+#   icon_workshop.png / description_workshop.txt
+#                    read from ModSources for the Workshop upload; they do not need to bloat
+#                    the downloaded .tmod
+#   dev harnesses    AutoTest / LightStressTest / ShowcaseTour / LightingEngineProbe
+#                    (excluded from default builds via -p:IncludeDevTools=false)
+#   IDE / workspace / script / temp files
+buildIgnore = tools/*, docs/*, *.md, *.user, *.sln, *.code-workspace, .vs/*, .vscode/*, .idea/*, .claude/*, .gemini/*, .zcode/*, Properties/*, compile_temp/*, GpuAutoTier.txt, *.ps1, *.py, *.log, *.tmp, *.bak, icon_workshop.png, description_workshop.txt, AutoTest.cs, LightStressTest.cs, ShowcaseTour.cs, LightingEngineProbe.cs
+
+dllReferences = Vortice.Direct3D11, Vortice.DXGI, Vortice.Mathematics, Vortice.DirectX, SharpGen.Runtime, SharpGen.Runtime.COM
